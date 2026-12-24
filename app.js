@@ -1,62 +1,144 @@
 let products=[], selected=null, paymentMethod='bKash', walletMethod='bKash', adminKey='', currentAdminTab='orders';
 let siteSettings={};
+
 const $=id=>document.getElementById(id);
 const money=n=>'৳'+Number(n||0).toLocaleString('en-US');
 
+const categoryMap={
+  diamond:{name:'Diamond',grid:'categoryDiamondGrid'},
+  likes:{name:'Likes',grid:'categoryLikesGrid'},
+  levelup:{name:'Level Up Pass',grid:'categoryLevelupGrid'},
+  weekly:{name:'Weekly / Monthly',grid:'categoryWeeklyGrid'}
+};
+
 function toast(s){
-  const t=$('toast'); if(!t)return;
-  t.textContent=s;t.style.display='block';
+  const t=$('toast');
+  if(!t)return;
+  t.textContent=s;
+  t.style.display='block';
   clearTimeout(window.toastTimer);
   window.toastTimer=setTimeout(()=>t.style.display='none',3500);
 }
 
 function go(id,btn){
-  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
-  document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+  document.querySelectorAll('.page').forEach(p=>
+    p.classList.toggle('active',p.id===id)
+  );
+
+  document.querySelectorAll('.bottom-nav button').forEach(b=>
+    b.classList.toggle('active',b.dataset.page===id)
+  );
+
   if(btn&&btn.dataset.page)btn.classList.add('active');
+
   window.scrollTo({top:0,behavior:'smooth'});
+
   if(id==='admin'&&adminKey)loadAdmin(currentAdminTab);
   if(id==='wallet')loadWallet();
 }
 
+/* Escape HTML */
 function esc(v){
-  return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return String(v??'').replace(/[&<>"']/g,c=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  }[c]));
 }
 
+/* Product cards */
+function productCards(list){
+  return list.map(p=>`
+    <article class="product">
+      <span class="gem">💎</span>
+      ${p.popular?'<span class="popular">POPULAR</span>':''}
+      <h3>${esc(p.name)}</h3>
+      <p>${money(p.price)}</p>
+      <button onclick="chooseProduct('${esc(p.id)}')">Buy Now</button>
+    </article>
+  `).join('')||'<p class="muted">এই ক্যাটাগরিতে কোনো প্যাকেজ নেই।</p>';
+}
+
+function renderProducts(list){
+  const box=$('productGrid');
+  if(box)box.innerHTML=productCards(list);
+}
+
+function renderCategory(key){
+  const category=categoryMap[key];
+  if(!category)return;
+
+  const box=$(category.grid);
+  if(!box)return;
+
+  const list=products.filter(p=>
+    p.game==='Free Fire' && p.category===category.name
+  );
+
+  box.innerHTML=productCards(list);
+}
+
+/* Open category pages */
+function openCategory(key){
+  if(!categoryMap[key])return;
+
+  renderCategory(key);
+  go('category-'+key);
+}
+
+/* Load products */
 async function loadProducts(){
   try{
     const r=await fetch('/api/products');
     if(!r.ok)throw Error();
+
     products=await r.json();
-    renderProducts(products.filter(p=>p.game==='Free Fire'));
+
+    const categoryNames=Object.values(categoryMap).map(c=>c.name);
+
+    const oldProducts=products.filter(p=>
+      p.game==='Free Fire' && !categoryNames.includes(p.category)
+    );
+
+    renderProducts(oldProducts);
+
+    Object.keys(categoryMap).forEach(renderCategory);
+
   }catch(e){
     toast('প্যাকেজ লোড করা যায়নি');
   }
 }
 
-function renderProducts(list){
-  $('productGrid').innerHTML=list.map(p=>`<article class="product"><span class="gem">💎</span>${p.popular?'<span class="popular">POPULAR</span>':''}<h3>${esc(p.name)}</h3><p>${money(p.price)}</p><button onclick="chooseProduct('${esc(p.id)}')">Buy Now</button></article>`).join('')||'<p class="muted">এই গেমের প্যাকেজ পাওয়া যায়নি।</p>';
-}
-
 function filterGame(game){
   renderProducts(products.filter(p=>p.game===game));
-  $('games').scrollIntoView({behavior:'smooth'});
+  $('games')?.scrollIntoView({behavior:'smooth'});
   toast(game+' packages');
 }
 
+/* Select package */
 function chooseProduct(id){
   selected=products.find(p=>p.id===id);
   if(!selected)return;
-  $('selectedProduct').innerHTML=`${esc(selected.game)} · ${esc(selected.name)} <span>${money(selected.price)}</span>`;
+
+  $('selectedProduct').innerHTML=
+    `${esc(selected.game)} · ${esc(selected.name)} <span>${money(selected.price)}</span>`;
+
   go('order');
 }
 
+/* Payment method */
 function setMethod(el){
-  document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x=>
+    x.classList.remove('active')
+  );
+
   el.classList.add('active');
   paymentMethod=el.dataset.method;
 }
 
+/* Submit order */
 async function submitOrder(){
   if(!selected)return toast('আগে একটি প্যাকেজ নির্বাচন করুন।');
 
@@ -82,26 +164,37 @@ async function submitOrder(){
     if(!r.ok)throw Error(d.error||'অর্ডার জমা হয়নি');
 
     toast('অর্ডার হয়েছে! ID: '+d.orderId);
-    $('playerId').value=$('playerName').value=$('senderNumber').value=$('trxId').value='';
+
+    $('playerId').value='';
+    $('playerName').value='';
+    $('senderNumber').value='';
+    $('trxId').value='';
+
     go('orders');
   }catch(e){
     toast(e.message);
   }
 }
 
-/* Wallet access key: generated once and stored only in this browser. */
-
+/* Wallet */
 function walletCredentials(){
   let id=localStorage.getItem('ae_wallet_id');
   let key=localStorage.getItem('ae_wallet_key');
 
   if(!id||!key){
-    const bytes=new Uint8Array(24), keyBytes=new Uint8Array(32);
+    const bytes=new Uint8Array(24);
+    const keyBytes=new Uint8Array(32);
+
     crypto.getRandomValues(bytes);
     crypto.getRandomValues(keyBytes);
 
-    id='AE'+Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
-    key=Array.from(keyBytes).map(x=>x.toString(16).padStart(2,'0')).join('');
+    id='AE'+Array.from(bytes).map(x=>
+      x.toString(16).padStart(2,'0')
+    ).join('').toUpperCase();
+
+    key=Array.from(keyBytes).map(x=>
+      x.toString(16).padStart(2,'0')
+    ).join('');
 
     localStorage.setItem('ae_wallet_id',id);
     localStorage.setItem('ae_wallet_key',key);
@@ -121,11 +214,13 @@ async function walletSetup(){
 
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'Wallet setup failed');
+
   return c;
 }
 
 async function walletFetch(url,options={}){
   const c=walletCredentials();
+
   const headers={
     'Content-Type':'application/json',
     'x-wallet-key':c.walletKey,
@@ -136,6 +231,7 @@ async function walletFetch(url,options={}){
   const d=await r.json();
 
   if(!r.ok)throw Error(d.error||'Wallet request failed');
+
   return d;
 }
 
@@ -155,7 +251,10 @@ async function loadWallet(){
 }
 
 function setWalletMethod(el){
-  document.querySelectorAll('.wallet-pay').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.wallet-pay').forEach(x=>
+    x.classList.remove('active')
+  );
+
   el.classList.add('active');
   walletMethod=el.dataset.method;
 }
@@ -176,11 +275,16 @@ async function submitDeposit(){
 
     const d=await walletFetch('/api/wallet/deposit',{
       method:'POST',
-      body:JSON.stringify({...c,amount,method:walletMethod,senderNumber,trxId})
+      body:JSON.stringify({
+        ...c,amount,method:walletMethod,senderNumber,trxId
+      })
     });
 
     toast('Deposit Request জমা হয়েছে: '+d.id);
-    $('depositAmount').value=$('depositSender').value=$('depositTrxId').value='';
+
+    $('depositAmount').value='';
+    $('depositSender').value='';
+    $('depositTrxId').value='';
 
     await loadDepositHistory();
   }catch(e){
@@ -191,15 +295,23 @@ async function submitDeposit(){
 async function loadDepositHistory(){
   const c=walletCredentials();
 
-  const list=await walletFetch('/api/wallet/'+encodeURIComponent(c.walletId)+'/deposits');
+  const list=await walletFetch(
+    '/api/wallet/'+encodeURIComponent(c.walletId)+'/deposits'
+  );
 
   $('depositHistory').innerHTML=list.length
-    ?list.map(d=>`<div class="order-row"><b>${money(d.amount)} · ${esc(d.status)}</b><br>${esc(d.method)}<br><small>${new Date(d.created_at).toLocaleString()}</small><br><small>Request: ${esc(d.id)}</small></div>`).join('')
+    ?list.map(d=>`
+      <div class="order-row">
+        <b>${money(d.amount)} · ${esc(d.status)}</b><br>
+        ${esc(d.method)}<br>
+        <small>${new Date(d.created_at).toLocaleString()}</small><br>
+        <small>Request: ${esc(d.id)}</small>
+      </div>
+    `).join('')
     :'No deposit history.';
 }
 
-/* Admin */
-
+/* Admin login */
 async function adminLogin(){
   const password=$('adminPassword').value;
 
@@ -216,6 +328,7 @@ async function adminLogin(){
     adminKey=password;
     $('adminLogin').hidden=true;
     $('adminArea').hidden=false;
+
     loadAdmin('orders');
   }catch(e){
     toast(e.message);
@@ -225,7 +338,9 @@ async function adminLogin(){
 function adminTab(tab,el){
   currentAdminTab=tab;
 
-  document.querySelectorAll('.admin-tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.admin-tabs button').forEach(b=>
+    b.classList.remove('active')
+  );
 
   if(el)el.classList.add('active');
 
@@ -248,8 +363,7 @@ async function adminFetch(url,options={}){
   return d;
 }
 
-/* Admin Content Loader */
-
+/* Admin content */
 async function loadAdmin(tab){
   const box=$('adminContent');
   if(!box)return;
@@ -259,14 +373,40 @@ async function loadAdmin(tab){
       const orders=await adminFetch('/api/admin/orders');
 
       box.innerHTML=orders.length
-        ?orders.map(o=>`<div class="order-row"><b>${esc(o.id)} · ${esc(o.product)}</b>${esc(o.game)} | ${money(o.price)}<br>Player ID: ${esc(o.player_id)}<br>${esc(o.payment_method)} · ${esc(o.sender_number)} · TrxID: ${esc(o.trx_id)}<br><select onchange="updateOrder('${esc(o.id)}',this.value)">${['Pending','Processing','Completed','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')
+        ?orders.map(o=>`
+          <div class="order-row">
+            <b>${esc(o.id)} · ${esc(o.product)}</b>
+            ${esc(o.game)} | ${money(o.price)}<br>
+            Player ID: ${esc(o.player_id)}<br>
+            ${esc(o.payment_method)} · ${esc(o.sender_number)}
+            · TrxID: ${esc(o.trx_id)}<br>
+            <select onchange="updateOrder('${esc(o.id)}',this.value)">
+              ${['Pending','Processing','Completed','Cancelled'].map(s=>
+                `<option ${o.status===s?'selected':''}>${s}</option>`
+              ).join('')}
+            </select>
+          </div>
+        `).join('')
         :'No orders yet.';
 
     }else if(tab==='deposits'){
       const deposits=await adminFetch('/api/admin/deposits');
 
       box.innerHTML=deposits.length
-        ?deposits.map(d=>`<div class="order-row"><b>${money(d.amount)} · ${esc(d.status)}</b><br>Request: ${esc(d.id)}<br>Wallet: ${esc(d.wallet_id)}<br>Method: ${esc(d.method)}<br>Sender: ${esc(d.sender_number)}<br>TrxID: ${esc(d.trx_id)}<br>${d.status==='Pending'?`<button onclick="reviewDeposit('${esc(d.id)}','Approved')">Approve</button> <button onclick="reviewDeposit('${esc(d.id)}','Rejected')">Reject</button>`:'Already reviewed'}</div>`).join('')
+        ?deposits.map(d=>`
+          <div class="order-row">
+            <b>${money(d.amount)} · ${esc(d.status)}</b><br>
+            Request: ${esc(d.id)}<br>
+            Wallet: ${esc(d.wallet_id)}<br>
+            Method: ${esc(d.method)}<br>
+            Sender: ${esc(d.sender_number)}<br>
+            TrxID: ${esc(d.trx_id)}<br>
+            ${d.status==='Pending'
+              ?`<button onclick="reviewDeposit('${esc(d.id)}','Approved')">Approve</button>
+                 <button onclick="reviewDeposit('${esc(d.id)}','Rejected')">Reject</button>`
+              :'Already reviewed'}
+          </div>
+        `).join('')
         :'No deposit requests yet.';
 
     }else if(tab==='settings'){
@@ -275,11 +415,45 @@ async function loadAdmin(tab){
     }else{
       const ps=await (await fetch('/api/products')).json();
 
-      box.innerHTML='<h3>Product list</h3>'+
-        ps.map(p=>`<div class="admin-product"><button onclick="deleteProduct('${esc(p.id)}')">Delete</button><b>${esc(p.name)} — ${money(p.price)}</b>${esc(p.game)} · ${esc(p.id)}</div>`).join('')+
-        `<form class="admin-form" onsubmit="saveProduct(event)"><h3>Add / Update Package</h3><input name="id" placeholder="Unique ID e.g. ff-310" required><input name="game" placeholder="Game name" required><input name="name" placeholder="Package name" required><input name="price" type="number" min="1" placeholder="Price BDT" required><input name="category" placeholder="Category"><label><input name="popular" type="checkbox"> Popular</label><button class="primary">Save Package</button></form>`;
-    }
+      box.innerHTML=`
+        <h3>Product list</h3>
+        ${ps.map(p=>`
+          <div class="admin-product">
+            <button onclick="deleteProduct('${esc(p.id)}')">Delete</button>
+            <b>${esc(p.name)} — ${money(p.price)}</b>
+            ${esc(p.game)} · ${esc(p.category||'')} · ${esc(p.id)}
+          </div>
+        `).join('')}
 
+        <form class="admin-form" onsubmit="saveProduct(event)">
+          <h3>Add / Update Package</h3>
+
+          <input name="id" placeholder="Unique ID" required>
+          <input name="game" placeholder="Game name" value="Free Fire" required>
+          <input name="name" placeholder="Package name" required>
+          <input name="price" type="number" min="1" placeholder="Price BDT" required>
+
+          <label>Category</label>
+          <select name="category" required>
+            <option value="Diamond">Diamond</option>
+            <option value="Likes">Likes</option>
+            <option value="Level Up Pass">Level Up Pass</option>
+            <option value="Weekly / Monthly">Weekly / Monthly</option>
+            <option value="Diamonds">Diamonds (Old)</option>
+            <option value="Membership">Membership</option>
+            <option value="UC">UC</option>
+            <option value="Gold">Gold</option>
+            <option value="Top-Up">Other / Top-Up</option>
+          </select>
+
+          <label>
+            <input name="popular" type="checkbox"> Popular
+          </label>
+
+          <button class="primary">Save Package</button>
+        </form>
+      `;
+    }
   }catch(e){
     box.textContent=e.message;
     toast(e.message);
@@ -287,7 +461,6 @@ async function loadAdmin(tab){
 }
 
 /* Website Settings */
-
 async function loadWebsiteSettings(){
   const box=$('adminContent');
 
@@ -297,24 +470,24 @@ async function loadWebsiteSettings(){
     box.innerHTML=`
       <div class="website-settings">
         <h3>Website Settings</h3>
-        <p class="muted">এখান থেকে তোমার Website-এর নাম, ছবি ও যোগাযোগের তথ্য পরিবর্তন করতে পারবে।</p>
+        <p class="muted">এখান থেকে Website-এর নাম, ছবি ও যোগাযোগের তথ্য পরিবর্তন করতে পারবে।</p>
 
         <form id="websiteSettingsForm" class="admin-form" onsubmit="saveWebsiteSettings(event)">
 
           <label>Website Name</label>
-          <input id="settingSiteName" maxlength="60" placeholder="AE TOP UP" required>
+          <input id="settingSiteName" maxlength="60" required>
 
           <label>Contact Number</label>
-          <input id="settingContact" maxlength="25" placeholder="01952130375">
+          <input id="settingContact" maxlength="25">
 
           <label>WhatsApp Link</label>
-          <input id="settingWhatsapp" type="url" placeholder="https://wa.me/880...">
+          <input id="settingWhatsapp" type="url">
 
           <label>Telegram Link</label>
-          <input id="settingTelegram" type="url" placeholder="https://t.me/...">
+          <input id="settingTelegram" type="url">
 
           <label>Homepage Notice</label>
-          <textarea id="settingNotice" maxlength="500" rows="3" placeholder="Website notice লিখুন"></textarea>
+          <textarea id="settingNotice" maxlength="500" rows="3"></textarea>
 
           <div class="setting-image">
             <h4>Website Logo</h4>
@@ -338,7 +511,6 @@ async function loadWebsiteSettings(){
           </div>
 
           <p class="muted">প্রতিটি ছবির সর্বোচ্চ সাইজ ৭০০ KB।</p>
-
           <button type="submit" class="primary">Save Website Settings</button>
         </form>
       </div>
@@ -401,9 +573,7 @@ function previewSettingImage(inputId,previewId,key){
     toast('ছবি নির্বাচন করা হয়েছে। Save Settings চাপতে হবে।');
   };
 
-  reader.onerror=()=>{
-    toast('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
-  };
+  reader.onerror=()=>toast('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
 
   reader.readAsDataURL(file);
 }
@@ -444,14 +614,12 @@ async function saveWebsiteSettings(e){
 
     await loadWebsiteSettings();
     await applyWebsiteSettings();
-
   }catch(e){
     toast(e.message);
   }
 }
 
-/* Apply public settings to website */
-
+/* Apply public settings */
 async function applyWebsiteSettings(){
   try{
     const r=await fetch('/api/site-settings');
@@ -474,12 +642,15 @@ async function applyWebsiteSettings(){
     if(s.logoData){
       const brandmark=document.querySelector('.brandmark');
       if(brandmark){
-        brandmark.innerHTML=`<img src="${s.logoData}" alt="Logo" style="width:100%;height:100%;object-fit:contain">`;
+        brandmark.innerHTML=
+          `<img src="${s.logoData}" alt="Logo" style="width:100%;height:100%;object-fit:contain">`;
       }
     }
 
     if(s.backgroundData){
-      document.body.style.backgroundImage=`linear-gradient(rgba(8,11,32,.88),rgba(8,11,32,.94)),url("${s.backgroundData}")`;
+      document.body.style.backgroundImage=
+        `linear-gradient(rgba(8,11,32,.88),rgba(8,11,32,.94)),url("${s.backgroundData}")`;
+
       document.body.style.backgroundSize='cover';
       document.body.style.backgroundPosition='center';
       document.body.style.backgroundAttachment='fixed';
@@ -487,7 +658,7 @@ async function applyWebsiteSettings(){
       document.body.style.backgroundImage='';
     }
 
-    const banner=document.getElementById('websiteBanner');
+    const banner=$('websiteBanner');
 
     if(banner){
       if(s.bannerData){
@@ -498,7 +669,7 @@ async function applyWebsiteSettings(){
       }
     }
 
-    const notice=document.getElementById('websiteNotice');
+    const notice=$('websiteNotice');
 
     if(notice){
       notice.textContent=s.notice||'';
@@ -516,10 +687,13 @@ async function applyWebsiteSettings(){
   }
 }
 
-/* Existing Admin Actions */
-
+/* Admin actions */
 async function reviewDeposit(id,status){
-  if(!confirm(status==='Approved'?'পেমেন্ট যাচাই করেছেন? Approve করলে Wallet-এ টাকা যোগ হবে।':'এই Deposit Request Reject করবেন?'))return;
+  if(!confirm(
+    status==='Approved'
+      ?'পেমেন্ট যাচাই করেছেন? Approve করলে Wallet-এ টাকা যোগ হবে।'
+      :'এই Deposit Request Reject করবেন?'
+  ))return;
 
   try{
     await adminFetch('/api/admin/deposits/'+encodeURIComponent(id),{
@@ -529,7 +703,6 @@ async function reviewDeposit(id,status){
 
     toast(status==='Approved'?'Deposit Approved':'Deposit Rejected');
     loadAdmin('deposits');
-
   }catch(e){
     toast(e.message);
   }
@@ -564,9 +737,9 @@ async function saveProduct(e){
     });
 
     toast('Package saved');
-    loadAdmin('products');
-    loadProducts();
 
+    await loadProducts();
+    loadAdmin('products');
   }catch(e){
     toast(e.message);
   }
@@ -581,21 +754,20 @@ async function deleteProduct(id){
     });
 
     toast('Deleted');
-    loadAdmin('products');
-    loadProducts();
 
+    await loadProducts();
+    loadAdmin('products');
   }catch(e){
     toast(e.message);
   }
 }
 
-/* Load Website */
-
+/* Start */
 fetch('/api/config')
   .then(r=>r.json())
   .then(c=>{
-    if(c.telegram)$('telegramLink').href=c.telegram;
-    if(c.whatsapp)$('whatsappLink').href=c.whatsapp;
+    if(c.telegram&&$('telegramLink'))$('telegramLink').href=c.telegram;
+    if(c.whatsapp&&$('whatsappLink'))$('whatsappLink').href=c.whatsapp;
   })
   .catch(()=>{});
 
