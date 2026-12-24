@@ -14,13 +14,16 @@ if (!process.env.DATABASE_URL || !process.env.ADMIN_PASSWORD) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false }
+  ssl: process.env.DATABASE_SSL === 'false'
+    ? false
+    : { rejectUnauthorized: false }
 });
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '4mb' }));
 app.use(express.static(__dirname));
 
+/* Existing products */
 const seedProducts = [
   {id:'ff-100',game:'Free Fire',name:'100 Diamonds',price:85,category:'Diamonds',popular:false},
   {id:'ff-210',game:'Free Fire',name:'210 Diamonds',price:165,category:'Diamonds',popular:true},
@@ -34,6 +37,43 @@ const seedProducts = [
   {id:'bs-100',game:'Blood Strike',name:'100 Gold',price:95,category:'Gold',popular:false}
 ];
 
+/* New 25 category packages */
+const categoryProducts = [
+  // DIAMOND
+  {id:'cat-dia-25',game:'Free Fire',name:'25 Diamonds',price:23,category:'Diamond',popular:false},
+  {id:'cat-dia-50',game:'Free Fire',name:'50 Diamonds',price:39,category:'Diamond',popular:false},
+  {id:'cat-dia-115',game:'Free Fire',name:'115 Diamonds',price:79,category:'Diamond',popular:false},
+  {id:'cat-dia-240',game:'Free Fire',name:'240 Diamonds',price:158,category:'Diamond',popular:false},
+  {id:'cat-dia-355',game:'Free Fire',name:'355 Diamonds',price:237,category:'Diamond',popular:false},
+  {id:'cat-dia-505',game:'Free Fire',name:'505 Diamonds',price:339,category:'Diamond',popular:false},
+  {id:'cat-dia-1090',game:'Free Fire',name:'1090 Diamonds',price:716,category:'Diamond',popular:false},
+  {id:'cat-dia-2090',game:'Free Fire',name:'2090 Diamonds',price:1358,category:'Diamond',popular:false},
+  {id:'cat-dia-2530',game:'Free Fire',name:'2530 Diamonds',price:1600,category:'Diamond',popular:false},
+  {id:'cat-dia-5060',game:'Free Fire',name:'5060 Diamonds',price:3200,category:'Diamond',popular:false},
+
+  // LIKES
+  {id:'cat-like-200',game:'Free Fire',name:'200 Likes - 1 Day',price:7,category:'Likes',popular:false},
+  {id:'cat-like-440',game:'Free Fire',name:'440 Likes - 2 Day',price:14,category:'Likes',popular:false},
+  {id:'cat-like-660',game:'Free Fire',name:'660 Likes - 3 Day',price:21,category:'Likes',popular:false},
+  {id:'cat-like-1540',game:'Free Fire',name:'1540 Likes - 7 Day',price:49,category:'Likes',popular:false},
+  {id:'cat-like-3300',game:'Free Fire',name:'3300 Likes - 15 Day',price:105,category:'Likes',popular:false},
+  {id:'cat-like-6600',game:'Free Fire',name:'6600 Likes - 30 Day',price:210,category:'Likes',popular:false},
+
+  // LEVEL UP PASS
+  {id:'cat-level-6',game:'Free Fire',name:'6 Level',price:42,category:'Level Up Pass',popular:false},
+  {id:'cat-level-10',game:'Free Fire',name:'10 Level',price:75,category:'Level Up Pass',popular:false},
+  {id:'cat-level-15',game:'Free Fire',name:'15 Level',price:75,category:'Level Up Pass',popular:false},
+  {id:'cat-level-20',game:'Free Fire',name:'20 Level',price:75,category:'Level Up Pass',popular:false},
+  {id:'cat-level-25',game:'Free Fire',name:'25 Level',price:75,category:'Level Up Pass',popular:false},
+  {id:'cat-level-30',game:'Free Fire',name:'30 Level',price:105,category:'Level Up Pass',popular:false},
+
+  // WEEKLY / MONTHLY
+  {id:'cat-weekly',game:'Free Fire',name:'Weekly',price:160,category:'Weekly / Monthly',popular:false},
+  {id:'cat-monthly',game:'Free Fire',name:'Monthly',price:795,category:'Weekly / Monthly',popular:false},
+  {id:'cat-weekly-lite',game:'Free Fire',name:'Weekly Lite',price:42,category:'Weekly / Monthly',popular:false}
+];
+
+/* Website settings */
 const DEFAULT_SETTINGS = {
   siteName: 'AE TOP UP',
   logoData: '',
@@ -47,13 +87,13 @@ const DEFAULT_SETTINGS = {
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 
-const validWalletId = v => /^[A-Za-z0-9_-]{6,64}$/.test(String(v || ''));
+const validWalletId = v =>
+  /^[A-Za-z0-9_-]{6,64}$/.test(String(v || ''));
 
 const hashKey = v =>
   crypto.createHash('sha256').update(String(v)).digest('hex');
 
 /* Website Settings helpers */
-
 async function getSettings() {
   const r = await pool.query(
     'SELECT key,value FROM site_settings'
@@ -72,7 +112,6 @@ async function getSettings() {
 
 function validImageData(value) {
   if (typeof value !== 'string') return false;
-
   if (value === '') return true;
 
   const match = value.match(
@@ -82,7 +121,6 @@ function validImageData(value) {
   if (!match) return false;
 
   const buffer = Buffer.from(match[2], 'base64');
-
   return buffer.length > 0 && buffer.length <= 700 * 1024;
 }
 
@@ -95,23 +133,37 @@ function validSocialUrl(value) {
   }
 }
 
+/* Database initialization */
 async function init() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
-      id TEXT PRIMARY KEY, game TEXT NOT NULL, name TEXT NOT NULL,
-      price INT NOT NULL, category TEXT, popular BOOLEAN DEFAULT false
+      id TEXT PRIMARY KEY,
+      game TEXT NOT NULL,
+      name TEXT NOT NULL,
+      price INT NOT NULL,
+      category TEXT,
+      popular BOOLEAN DEFAULT false
     );
 
     CREATE TABLE IF NOT EXISTS orders (
-      id TEXT PRIMARY KEY, game TEXT, product TEXT, price INT,
-      player_id TEXT, player_name TEXT, payment_method TEXT,
-      sender_number TEXT, trx_id TEXT, status TEXT DEFAULT 'Pending',
+      id TEXT PRIMARY KEY,
+      game TEXT,
+      product TEXT,
+      price INT,
+      player_id TEXT,
+      player_name TEXT,
+      payment_method TEXT,
+      sender_number TEXT,
+      trx_id TEXT,
+      status TEXT DEFAULT 'Pending',
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
     CREATE TABLE IF NOT EXISTS wallets (
-      wallet_id TEXT PRIMARY KEY, balance BIGINT NOT NULL DEFAULT 0,
-      key_hash TEXT, created_at TIMESTAMPTZ DEFAULT NOW()
+      wallet_id TEXT PRIMARY KEY,
+      balance BIGINT NOT NULL DEFAULT 0,
+      key_hash TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
     ALTER TABLE wallets ADD COLUMN IF NOT EXISTS key_hash TEXT;
@@ -120,9 +172,12 @@ async function init() {
       id TEXT PRIMARY KEY,
       wallet_id TEXT NOT NULL REFERENCES wallets(wallet_id),
       amount INT NOT NULL CHECK (amount >= 10 AND amount <= 50000),
-      method TEXT NOT NULL, sender_number TEXT NOT NULL,
-      trx_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'Pending',
-      created_at TIMESTAMPTZ DEFAULT NOW(), reviewed_at TIMESTAMPTZ
+      method TEXT NOT NULL,
+      sender_number TEXT NOT NULL,
+      trx_id TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      reviewed_at TIMESTAMPTZ
     );
 
     CREATE TABLE IF NOT EXISTS site_settings (
@@ -142,19 +197,32 @@ async function init() {
     );
   }
 
+  /* Old default products */
   const count = await pool.query('SELECT COUNT(*) FROM products');
 
   if (Number(count.rows[0].count) === 0) {
     for (const p of seedProducts) {
       await pool.query(
         `INSERT INTO products(id,game,name,price,category,popular)
-         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`,
+         VALUES($1,$2,$3,$4,$5,$6)
+         ON CONFLICT(id) DO NOTHING`,
         [p.id,p.game,p.name,p.price,p.category,p.popular]
       );
     }
   }
+
+  /* Add all 25 category products */
+  for (const p of categoryProducts) {
+    await pool.query(
+      `INSERT INTO products(id,game,name,price,category,popular)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(id) DO NOTHING`,
+      [p.id,p.game,p.name,p.price,p.category,p.popular]
+    );
+  }
 }
 
+/* Admin authentication */
 const admin = (req,res,next) => {
   const supplied = String(req.headers['x-admin-password'] || '');
   const expected = String(process.env.ADMIN_PASSWORD || '');
@@ -168,6 +236,7 @@ const admin = (req,res,next) => {
   next();
 };
 
+/* Wallet authentication */
 async function walletAuth(req,res,next) {
   const walletId = String(req.params.id || req.body.walletId || '').trim();
   const walletKey = String(req.headers['x-wallet-key'] || req.body.walletKey || '');
@@ -201,6 +270,7 @@ async function walletAuth(req,res,next) {
   }
 }
 
+/* Health */
 app.get('/api/health', (req,res) =>
   res.json({ok:true,service:'AE TOP UP'})
 );
@@ -235,7 +305,6 @@ app.put('/api/admin/site-settings', admin, async (req,res) => {
         error:'সব Settings সঠিকভাবে পূরণ করুন।'
       });
     }
-
     settings[key] = body[key].trim();
   }
 
@@ -301,7 +370,7 @@ app.put('/api/admin/site-settings', admin, async (req,res) => {
   }
 });
 
-/* Existing Config API */
+/* Config API */
 app.get('/api/config', async (req,res) => {
   try {
     const s = await getSettings();
@@ -319,9 +388,12 @@ app.get('/api/config', async (req,res) => {
   }
 });
 
+/* Products API */
 app.get('/api/products', async (req,res) => {
   try {
-    const r = await pool.query('SELECT * FROM products ORDER BY game,price');
+    const r = await pool.query(
+      'SELECT * FROM products ORDER BY game,price'
+    );
     res.json(r.rows);
   } catch(e) {
     console.error('Products error:', e);
@@ -365,7 +437,6 @@ app.post('/api/wallet', async (req,res) => {
     );
 
     res.json(r.rows[0]);
-
   } catch(e) {
     console.error('Wallet setup error:', e);
     res.status(500).json({error:'Wallet setup failed.'});
@@ -378,7 +449,6 @@ app.get('/api/wallet/:id', walletAuth, async (req,res) => {
       'SELECT wallet_id,balance FROM wallets WHERE wallet_id=$1',
       [req.walletId]
     );
-
     res.json(r.rows[0]);
   } catch(e) {
     console.error('Wallet load error:', e);
@@ -386,6 +456,7 @@ app.get('/api/wallet/:id', walletAuth, async (req,res) => {
   }
 });
 
+/* Wallet deposit */
 app.post('/api/wallet/deposit', walletAuth, async (req,res) => {
   const amount = Number(req.body.amount);
   const method = String(req.body.method || '');
@@ -418,12 +489,10 @@ app.post('/api/wallet/deposit', walletAuth, async (req,res) => {
     );
 
     res.status(201).json({ok:true,id,status:'Pending'});
-
   } catch(e) {
     if (e.code === '23505') {
       return res.status(409).json({error:'এই TrxID আগে জমা দেওয়া হয়েছে।'});
     }
-
     console.error('Deposit error:', e);
     res.status(500).json({error:'Deposit request জমা হয়নি।'});
   }
@@ -436,7 +505,6 @@ app.get('/api/wallet/:id/deposits', walletAuth, async (req,res) => {
        WHERE wallet_id=$1 ORDER BY created_at DESC LIMIT 50`,
       [req.walletId]
     );
-
     res.json(r.rows);
   } catch(e) {
     console.error('History error:', e);
@@ -449,16 +517,15 @@ app.post('/api/admin/login', (req,res) => {
   if (String(req.body.password || '') !== String(process.env.ADMIN_PASSWORD)) {
     return res.status(401).json({error:'ভুল Admin Password'});
   }
-
   res.json({ok:true});
 });
 
+/* Admin deposits */
 app.get('/api/admin/deposits', admin, async (req,res) => {
   try {
     const r = await pool.query(
       'SELECT * FROM deposits ORDER BY created_at DESC'
     );
-
     res.json(r.rows);
   } catch(e) {
     console.error('Admin deposits error:', e);
@@ -509,7 +576,6 @@ app.patch('/api/admin/deposits/:id', admin, async (req,res) => {
 
     await client.query('COMMIT');
     res.json({ok:true,status});
-
   } catch(e) {
     await client.query('ROLLBACK');
     console.error('Deposit review error:', e);
@@ -565,19 +631,18 @@ app.post('/api/orders', async (req,res) => {
     );
 
     res.status(201).json({orderId:id,status:'Pending'});
-
   } catch(e) {
     console.error('Order error:', e);
     res.status(500).json({error:'অর্ডার জমা হয়নি।'});
   }
 });
 
+/* Admin orders */
 app.get('/api/admin/orders',admin,async(req,res) => {
   try {
     const r = await pool.query(
       'SELECT * FROM orders ORDER BY created_at DESC'
     );
-
     res.json(r.rows);
   } catch(e) {
     res.status(500).json({error:'Could not load orders'});
@@ -607,6 +672,7 @@ app.patch('/api/admin/orders/:id',admin,async(req,res) => {
   }
 });
 
+/* Admin product management */
 app.post('/api/admin/products',admin,async(req,res) => {
   const {
     id,game,name,price,category='Top-Up',popular=false
@@ -631,6 +697,7 @@ app.post('/api/admin/products',admin,async(req,res) => {
 
     res.json(r.rows[0]);
   } catch(e) {
+    console.error('Product save error:', e);
     res.status(500).json({error:'Product save failed'});
   }
 });
@@ -644,10 +711,12 @@ app.delete('/api/admin/products/:id',admin,async(req,res) => {
   }
 });
 
+/* Frontend */
 app.get('*',(req,res) =>
   res.sendFile(path.join(__dirname,'index.html'))
 );
 
+/* Start server */
 init()
   .then(() => app.listen(PORT,() =>
     console.log('AE TOP UP running on '+PORT)
