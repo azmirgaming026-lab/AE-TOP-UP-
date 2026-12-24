@@ -1,8 +1,198 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b20"><title>AE TOP UP | Game Top-Up</title><link rel="stylesheet" href="/style.css"></head><body><header class="topbar"><a class="brand" href="#home"><span class="brandmark">A</span><span>AE <b>TOP UP</b><small>GAMING STORE</small></span></a><div class="top-actions"><button class="wallet" onclick="go('wallet')">৳ <span id="balance">0</span></button><button class="login" onclick="go('profile')">Login</button><button class="avatar" onclick="go('profile')">👤</button></div></header><div class="ticker"><b>NOTICE</b><span> AE TOP UP-এ স্বাগতম! অর্ডার করার আগে Player ID ভালোভাবে যাচাই করুন।</span><button onclick="this.parentElement.remove()">×</button></div><main id="app"><section id="home" class="page active"><div class="hero"><div><span class="eyebrow">FAST • SAFE • EASY</span><h1>GAME TOP-UP<br><em>MADE SIMPLE.</em></h1><p>আপনার পছন্দের গেমে টপ-আপ করুন সহজেই।</p><button class="primary" onclick="document.getElementById('games').scrollIntoView({behavior:'smooth'})">Explore Packages ↗</button></div><div class="hero-art"><div class="orb">⚡</div><div class="diamond">💎</div><div class="hero-label">INSTANT<br><b>TOP-UP</b></div></div></div><div class="support-row"><a href="#support" onclick="go('support')">✈ Telegram Support</a><a href="#support" onclick="go('support')">◉ WhatsApp Support</a><a href="#support" onclick="go('support')">◉ Join Group</a></div><div class="section-head"><div><small>YOUR FAVORITES</small><h2>Premium Customer 👑</h2></div></div><div class="feature-card"><div class="crown">♛</div><div><b>Premium Customer</b><small>Exclusive offers & quick support</small></div><span class="tag">VIP</span></div><div class="section-head"><div><small>DISCOVER</small><h2>Content Creator 🔥</h2></div></div><div class="creator-grid"><div class="creator c1"><b>GAME<br>ZONE</b><small>Creator offer</small></div><div class="creator c2"><b>GAMING<br>WORLD</b><small>Creator offer</small></div></div><div class="section-head" id="games"><div><small>CHOOSE YOUR GAME</small><h2>Free Fire Top-Up 🔥</h2></div></div><div id="productGrid" class="product-grid"></div><div class="section-head"><div><small>MORE GAMES</small><h2>Other Games</h2></div></div><div class="game-grid"><button onclick="filterGame('PUBG Mobile')">🎯 PUBG Mobile</button><button onclick="filterGame('Blood Strike')">⚔️ Blood Strike</button></div><footer><b>AE TOP UP</b><p>Best game top-up experience.</p><button class="primary" onclick="go('support')">Contact Us →</button><p class="muted">© 2026 AE TOP UP. All rights reserved.</p></footer></section>
-<section id="order" class="page"><button class="back" onclick="go('home')">← Back</button><div class="page-title"><small>SECURE CHECKOUT</small><h1>Complete Your Order</h1></div><div class="panel"><div id="selectedProduct" class="selected"></div><label>Player ID *</label><input id="playerId" placeholder="Enter your Player ID" inputmode="numeric"><label>Player Name (optional)</label><input id="playerName" placeholder="In-game name"><label>Payment Method *</label><div class="pay-options"><button class="pay active" data-method="bKash" onclick="setMethod(this)">bKash</button><button class="pay" data-method="Nagad" onclick="setMethod(this)">Nagad</button><button class="pay" data-method="Rocket" onclick="setMethod(this)">Rocket</button></div><div class="payment-note">bKash: 01952130375<br>Nagad: 01909666245<br>সঠিক নম্বরে পেমেন্ট করে Transaction ID দিন। ভুয়া Transaction ID দেবেন না।</div><label>যে নম্বর থেকে টাকা পাঠিয়েছেন *</label><input id="senderNumber" placeholder="01XXXXXXXXX" inputmode="tel"><label>Transaction ID *</label><input id="trxId" placeholder="Enter TrxID"><button class="primary full" onclick="submitOrder()">Submit Order</button><p class="muted tiny">অর্ডার জমা দিলে সেটি Pending হিসেবে Admin Panel-এ যাবে।</p></div></section>
-<section id="wallet" class="page"><button class="back" onclick="go('home')">← Back</button><div class="page-title"><small>YOUR WALLET</small><h1>Add Money</h1></div><div class="panel"><div class="balance-card">Available Balance <strong>৳0</strong></div><p class="muted">Wallet top-up feature is not connected yet. Add a verified payment gateway before accepting wallet deposits.</p><label>Amount (৳)</label><input type="number" min="10" placeholder="Enter amount"><div class="amounts"><button>৳100</button><button>৳200</button><button>৳500</button><button>৳1000</button></div><button class="primary full" onclick="alert('Wallet payment is not enabled yet. Contact support.')">Continue</button></div></section>
-<section id="orders" class="page"><div class="page-title"><small>ORDER HISTORY</small><h1>My Orders</h1></div><div class="panel empty">📦<h3>No orders found</h3><p class="muted">আপনার অর্ডার নম্বর সংরক্ষণ করে রাখুন।</p></div></section>
-<section id="support" class="page"><div class="page-title"><small>WE ARE HERE TO HELP</small><h1>Support Center</h1></div><div class="support-list"><a id="telegramLink" href="https://t.me/+8801909666245" target="_blank" rel="noopener"><span>✈</span> <span><b>Telegram Support</b><small>01909666245</small></span>↗</a><a id="whatsappLink" href="https://wa.me/8801952130375" target="_blank" rel="noopener"><span>◉</span> <span><b>WhatsApp Support</b><small>01952130375</small></span>↗</a><a href="mailto:support@example.com">✉ <span><b>Email Support</b><small>support@example.com</small></span>↗</a><div class="support-hours">Business hours<br><b>9:00 AM – 11:00 PM (GMT+6)</b></div></div></section>
-<section id="profile" class="page"><div class="page-title"><small>YOUR ACCOUNT</small><h1>Profile</h1></div><div class="panel"><div class="profile-icon">👤</div><h2>Welcome to AE TOP UP</h2><p class="muted">Customer account login can be connected when a customer authentication provider is configured.</p><button class="primary full" onclick="alert('Customer login is not enabled yet.')">Login / Sign Up</button><button class="secondary full" onclick="go('admin')">Admin Panel</button></div></section>
-<section id="admin" class="page"><button class="back" onclick="go('profile')">← Back</button><div class="page-title"><small>STORE MANAGEMENT</small><h1>Admin Dashboard</h1></div><div id="adminLogin" class="panel"><label>Admin Password</label><input type="password" id="adminPassword" placeholder="Enter admin password"><button class="primary full" onclick="adminLogin()">Login to Admin</button></div><div id="adminArea" hidden><div class="admin-tabs"><button class="active" onclick="adminTab('orders',this)">Orders</button><button onclick="adminTab('products',this)">Products</button></div><div id="adminContent" class="panel"></div></div></section></main>
-<nav class="bottom-nav"><button class="active" data-page="home" onclick="go('home',this)">⌂<small>Home</small></button><button data-page="wallet" onclick="go('wallet',this)">＋<small>Add Money</small></button><button data-page="orders" onclick="go('orders',this)">▤<small>My Orders</small></button><button data-page="support" onclick="go('support',this)">◉<small>Support</small></button><button data-page="profile" onclick="go('profile',this)">♙<small>Profile</small></button></nav><div id="toast" class="toast"></div><script src="/app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d18">
+  <title>AE TOP UP</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">AE <span>TOP UP</span></div>
+  <button class="wallet-btn" onclick="go('wallet')">
+    My Wallet: <span id="balance">৳0</span>
+  </button>
+</header>
+
+<main>
+
+<section id="home" class="page active">
+  <div class="page-title">
+    <small>WELCOME TO</small>
+    <h1>AE TOP UP</h1>
+    <p>Fast, Secure & Reliable Game Top Up</p>
+  </div>
+
+  <div class="panel">
+    <h2>Free Fire Diamonds</h2>
+    <div id="productGrid" class="product-grid">
+      Loading packages...
+    </div>
+  </div>
+
+  <div class="panel" id="games">
+    <h2>Other Games</h2>
+    <div class="game-list">
+      <button onclick="filterGame('PUBG Mobile')">PUBG Mobile</button>
+      <button onclick="filterGame('Blood Strike')">Blood Strike</button>
+    </div>
+  </div>
+</section>
+
+<section id="order" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>PLACE YOUR ORDER</small>
+    <h1>Complete Order</h1>
+  </div>
+
+  <div class="panel">
+    <div id="selectedProduct"></div>
+
+    <label>Player ID</label>
+    <input id="playerId" placeholder="Enter Player ID">
+
+    <label>Player Name (Optional)</label>
+    <input id="playerName" placeholder="Enter Player Name">
+
+    <h3>Payment Method</h3>
+    <div class="payment-methods">
+      <button class="pay active" data-method="bKash" onclick="setMethod(this)">bKash</button>
+      <button class="pay" data-method="Nagad" onclick="setMethod(this)">Nagad</button>
+      <button class="pay" data-method="Rocket" onclick="setMethod(this)">Rocket</button>
+    </div>
+
+    <label>Sender Number</label>
+    <input id="senderNumber" placeholder="Payment sender number">
+
+    <label>Transaction ID (TrxID)</label>
+    <input id="trxId" placeholder="Enter TrxID">
+
+    <button class="primary full" onclick="submitOrder()">Confirm Order</button>
+  </div>
+</section>
+
+<section id="wallet" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>YOUR WALLET</small>
+    <h1>My Wallet</h1>
+  </div>
+
+  <div class="panel">
+    <div class="balance-card">
+      Available Balance
+      <strong id="walletBalance">৳0</strong>
+    </div>
+
+    <label>Enter Amount (৳)</label>
+    <input id="depositAmount" type="number" min="10" placeholder="Minimum ৳10">
+
+    <div class="amounts">
+      <button type="button" onclick="$('depositAmount').value=100">৳100</button>
+      <button type="button" onclick="$('depositAmount').value=200">৳200</button>
+      <button type="button" onclick="$('depositAmount').value=500">৳500</button>
+      <button type="button" onclick="$('depositAmount').value=1000">৳1000</button>
+    </div>
+
+    <h3>Select Payment Method</h3>
+    <div class="payment-methods">
+      <button class="pay wallet-pay active" data-method="bKash" onclick="setWalletMethod(this)">bKash</button>
+      <button class="pay wallet-pay" data-method="Nagad" onclick="setWalletMethod(this)">Nagad</button>
+    </div>
+
+    <div class="payment-info">
+      <p>bKash: <strong>01952130375</strong></p>
+      <p>Nagad: <strong>01909666245</strong></p>
+      <p class="muted">Send Money করার পর নিচের তথ্য জমা দিন।</p>
+    </div>
+
+    <label>Your Sender Number</label>
+    <input id="depositSender" placeholder="যে নম্বর থেকে টাকা পাঠিয়েছেন">
+
+    <label>Transaction ID</label>
+    <input id="depositTrxId" placeholder="Enter TrxID">
+
+    <button class="primary full" onclick="submitDeposit()">Submit Deposit Request</button>
+
+    <p class="muted">Admin পেমেন্ট যাচাই করে অনুমোদন করলে Wallet Balance যোগ হবে।</p>
+    <h3>Deposit History</h3>
+    <div id="depositHistory">No deposit history.</div>
+  </div>
+</section>
+
+<section id="orders" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>YOUR ACTIVITY</small>
+    <h1>My Orders</h1>
+  </div>
+  <div class="panel">
+    <p class="muted">Your order information will appear here.</p>
+  </div>
+</section>
+
+<section id="support" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>NEED HELP?</small>
+    <h1>Customer Support</h1>
+  </div>
+  <div class="panel">
+    <a id="telegramLink" href="https://t.me/Azmirofficial" target="_blank">Telegram Support</a>
+    <br><br>
+    <a id="whatsappLink" href="https://wa.me/8801952130375" target="_blank">WhatsApp Support</a>
+  </div>
+</section>
+
+<section id="profile" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>ACCOUNT</small>
+    <h1>My Profile</h1>
+  </div>
+  <div class="panel">
+    <p>Account login feature will be added later.</p>
+  </div>
+</section>
+
+<section id="admin" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>MANAGEMENT</small>
+    <h1>Admin Panel</h1>
+  </div>
+
+  <div class="panel" id="adminLogin">
+    <label>Admin Password</label>
+    <input id="adminPassword" type="password" placeholder="Enter Admin Password">
+    <button class="primary full" onclick="adminLogin()">Login</button>
+  </div>
+
+  <div id="adminArea" hidden>
+    <div class="admin-tabs">
+      <button class="active" onclick="adminTab('orders',this)">Orders</button>
+      <button onclick="adminTab('products',this)">Products</button>
+      <button onclick="adminTab('deposits',this)">Deposits</button>
+    </div>
+    <div class="panel" id="adminContent">Loading...</div>
+  </div>
+</section>
+
+</main>
+
+<nav class="bottom-nav">
+  <button class="active" data-page="home" onclick="go('home',this)">Home</button>
+  <button data-page="orders" onclick="go('orders',this)">Orders</button>
+  <button data-page="wallet" onclick="go('wallet',this)">Wallet</button>
+  <button data-page="support" onclick="go('support',this)">Support</button>
+  <button data-page="profile" onclick="go('profile',this)">Profile</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
