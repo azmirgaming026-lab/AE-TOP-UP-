@@ -1,30 +1,762 @@
 @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap');
-:root{--bg:#080b20;--panel:#121735;--panel2:#191f45;--blue:#2868ef;--cyan:#34d8ff;--text:#f4f6ff;--muted:#929bbd;--line:#252d58;--pink:#ff3d79}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#18265a 0,transparent 48%),var(--bg);color:var(--text);font-family:'Hind Siliguri',sans-serif;padding-bottom:82px}
-.topbar{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,calc((100% - 1050px)/2));border-bottom:1px solid #22294b;background:#090d22ed;position:sticky;top:0;z-index:10;backdrop-filter:blur(12px)}
-.brand{display:flex;align-items:center;gap:9px;color:white;text-decoration:none;font:700 18px Rajdhani}.brand b{color:#46caff}.brand small{display:block;font:600 8px Rajdhani;letter-spacing:2px;color:#8190c5}.brandmark{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#22caff,#3456e9);display:grid;place-items:center;font-size:22px}
-.top-actions{display:flex;align-items:center;gap:8px}.top-actions button{border:0;color:white;border-radius:9px;padding:8px 12px;background:#202a59}.top-actions .login{background:#2868ef}.avatar{font-size:17px}
-.ticker{max-width:1050px;margin:12px auto;padding:7px 10px;border:1px solid #28356d;border-radius:8px;background:#101a3d;color:#d6e4ff;font-size:12px;display:flex;gap:10px;align-items:center}.ticker b{background:#2868ef;border-radius:5px;padding:3px 6px;font:700 10px Rajdhani}.ticker span{flex:1}.ticker button{background:none;border:0;color:#aab7e8;font-size:19px}
-.page{display:none;max-width:1050px;margin:0 auto;padding:8px 16px 30px}.page.active{display:block}
-.hero{min-height:245px;border:1px solid #26366f;border-radius:18px;overflow:hidden;padding:28px;display:flex;align-items:center;justify-content:space-between;background:radial-gradient(circle at 80% 30%,#254caa 0,#17235a 30%,#101633 72%);position:relative}
-.eyebrow,.section-head small,.page-title small{font:700 11px Rajdhani;letter-spacing:2px;color:#4edbff}.hero h1{font:700 clamp(34px,6vw,58px)/.9 Rajdhani;margin:12px 0}.hero h1 em{font-style:normal;color:#4dd7ff}.hero p{color:#b5c2e8}
-.primary{border:0;border-radius:9px;background:linear-gradient(100deg,#2868ef,#1e9de9);padding:12px 18px;color:white;font:700 15px 'Hind Siliguri';box-shadow:0 7px 20px #1e67ef38}
-.hero-art{width:220px;height:190px;position:relative;display:grid;place-items:center}.orb{width:155px;height:155px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#70edff,#1b59ce 48%,#101633 72%);box-shadow:0 0 55px #27baff77;display:grid;place-items:center;font-size:75px}.diamond{position:absolute;right:5px;top:8px;font-size:43px;filter:drop-shadow(0 5px 12px #40d8ff)}.hero-label{position:absolute;bottom:4px;left:4px;background:#101633dd;border:1px solid #4c7cff;padding:7px 12px;border-radius:8px;font:600 11px Rajdhani;letter-spacing:2px}.hero-label b{color:#4bd9ff;font-size:17px}
-.support-row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:15px 0 27px}.support-row a{background:#18234c;border:1px solid #2c3c79;padding:11px 6px;text-align:center;border-radius:9px;color:#dbeaff;text-decoration:none;font-size:12px}
-.section-head{display:flex;justify-content:space-between;align-items:end;margin:23px 0 12px}.section-head h2{font-size:19px;margin:3px 0 0}.feature-card{display:flex;align-items:center;gap:13px;padding:13px;border-radius:12px;background:linear-gradient(110deg,#17204b,#111631);border:1px solid #2c3a70}.crown{font-size:29px;color:#ffca59}.feature-card small{display:block;color:var(--muted);font-size:11px}.tag{margin-left:auto;color:#ffda72;border:1px solid #987c36;border-radius:5px;padding:3px 8px;font:700 11px Rajdhani}
-.creator-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.creator{height:105px;border-radius:12px;padding:13px;display:flex;flex-direction:column;justify-content:end;overflow:hidden;position:relative}.creator:after{content:'🎮';position:absolute;right:12px;top:8px;font-size:48px;opacity:.8}.creator b{font:700 20px Rajdhani;z-index:1}.creator small{z-index:1}.c1{background:linear-gradient(130deg,#a32368,#312c81)}.c2{background:linear-gradient(130deg,#146a99,#35217a)}
-.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.product{border:1px solid #293363;border-radius:11px;padding:12px;background:linear-gradient(145deg,#171e43,#10152f);min-width:0;position:relative}.product .gem{font-size:25px}.product h3{font-size:14px;margin:6px 0 2px}.product p{font:700 17px Rajdhani;color:#62d9ff;margin:0 0 9px}.product button{width:100%;border:0;border-radius:7px;padding:8px;background:#245ee0;color:white;font-weight:700}.popular{position:absolute;right:7px;top:7px;background:#ff3d79;border-radius:4px;padding:2px 5px;font-size:9px}
-.game-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.game-grid button,.secondary{background:#202951;color:white;border:1px solid #344477;border-radius:9px;padding:12px}
-footer{margin-top:35px;border-top:1px solid var(--line);padding:24px 5px;color:#cbd5ff}footer p{color:var(--muted);font-size:12px}.muted{color:var(--muted)}.tiny{font-size:11px}
-.page-title{margin:20px 0}.page-title h1{font:700 30px Rajdhani;margin:4px 0}.panel{background:linear-gradient(145deg,#151c40,#10152f);border:1px solid #293363;border-radius:14px;padding:17px;margin-bottom:18px}.panel label{display:block;font-size:13px;color:#c9d4fa;margin:14px 0 6px}.panel input{width:100%;border:1px solid #343e72;background:#090f29;border-radius:8px;padding:12px;color:white;font:14px 'Hind Siliguri';outline:none}.panel input:focus{border-color:#3988ff}
-.back{border:0;background:none;color:#82b9ff;padding:10px 0}.selected{padding:12px;background:#202954;border-radius:9px;margin-bottom:12px;font-weight:700}.selected span{float:right;color:#60dfff}
-.pay-options{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pay{border:1px solid #394477;border-radius:8px;padding:10px;color:#dce5ff;background:#1a2249}.pay.active{background:#1d56be;border-color:#56a1ff}.payment-note{margin-top:12px;background:#29203b;border:1px solid #5c3d65;border-radius:8px;padding:10px;color:#e9c8ff;font-size:12px}
-.full{width:100%;margin-top:16px}.balance-card{background:#1c2b60;border-radius:10px;padding:16px;color:#aebce9}.balance-card strong{float:right;color:#61e0ff;font:700 23px Rajdhani}.amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.amounts button{background:#202951;border:1px solid #344477;color:white;border-radius:7px;padding:8px}
-.empty{text-align:center;padding:45px 15px}.support-list{display:grid;gap:10px}.support-list a{display:flex;gap:12px;align-items:center;text-decoration:none;color:white;background:#151d40;border:1px solid #2a3568;border-radius:11px;padding:14px}.support-list a span{flex:1}.support-list small{display:block;color:var(--muted)}.support-hours{padding:15px;color:var(--muted);font-size:12px}.support-hours b{color:white}.profile-icon{font-size:40px}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:space-around;background:#10152bee;border-top:1px solid #303960;padding:7px 4px max(7px,env(safe-area-inset-bottom));backdrop-filter:blur(14px)}.bottom-nav button{background:none;border:0;color:#8490ba;font-size:21px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px}.bottom-nav small{font:11px 'Hind Siliguri'}.bottom-nav button.active{color:#61baff}
-.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#263c75;color:white;padding:11px 16px;border-radius:9px;z-index:50;display:none;max-width:90%;box-shadow:0 8px 25px #0008}
-.admin-tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.admin-tabs button{background:#1b244b;color:white;border:1px solid #344477;border-radius:7px;padding:9px 15px}.admin-tabs button.active{background:#245ee0}
-.order-row,.admin-product{padding:12px 0;border-bottom:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}.order-row b,.admin-product b{display:block;font-size:14px}.order-row select{background:#0b1230;color:white;border:1px solid #354477;padding:7px;border-radius:6px;margin-top:8px}.order-row button{background:#245ee0;color:white;border:0;border-radius:6px;padding:7px 10px;margin:6px 5px 0 0}.order-row button:last-child{background:#8c2b4b}
-.admin-form{display:grid;gap:8px;margin-top:14px}.admin-form input,.admin-form select{background:#0b1230;color:white;border:1px solid #354477;padding:10px;border-radius:7px}.admin-product button{float:right;background:#8c2b4b;color:white;border:0;border-radius:5px;padding:5px 8px}
-@media(min-width:700px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(620px,95%);border:1px solid #303960;border-radius:15px 15px 0 0}.product-grid{grid-template-columns:repeat(4,1fr)}}
-@media(max-width:480px){.hero{padding:20px;min-height:220px}.hero-art{width:130px;height:140px}.orb{width:112px;height:112px;font-size:55px}.hero-label{font-size:9px}.hero h1{font-size:36px}.product-grid{grid-template-columns:repeat(2,1fr)}.ticker{margin:9px 12px}.page{padding-left:12px;padding-right:12px}}
+
+:root{
+ --bg:#080b20;
+ --panel:#121735;
+ --panel2:#191f45;
+ --blue:#2868ef;
+ --cyan:#34d8ff;
+ --text:#f4f6ff;
+ --muted:#929bbd;
+ --line:#252d58;
+ --pink:#ff3d79;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+
+body{
+ margin:0;
+ background:radial-gradient(ellipse at 50% -20%,#18265a 0,transparent 48%),var(--bg);
+ color:var(--text);
+ font-family:'Hind Siliguri',sans-serif;
+ padding-bottom:82px;
+}
+
+.topbar{
+ height:66px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:0 max(16px,calc((100% - 1050px)/2));
+ border-bottom:1px solid #22294b;
+ background:#090d22ed;
+ position:sticky;
+ top:0;
+ z-index:10;
+ backdrop-filter:blur(12px);
+}
+
+.brand{
+ display:flex;
+ align-items:center;
+ gap:9px;
+ color:white;
+ text-decoration:none;
+ font:700 18px Rajdhani;
+}
+
+.brand b{color:#46caff}
+.brand small{
+ display:block;
+ font:600 8px Rajdhani;
+ letter-spacing:2px;
+ color:#8190c5;
+}
+
+.brandmark{
+ width:32px;
+ height:32px;
+ border-radius:9px;
+ background:linear-gradient(135deg,#22caff,#3456e9);
+ display:grid;
+ place-items:center;
+ font-size:22px;
+}
+
+.top-actions{display:flex;align-items:center;gap:8px}
+.top-actions button{
+ border:0;
+ color:white;
+ border-radius:9px;
+ padding:8px 12px;
+ background:#202a59;
+}
+.top-actions .login{background:#2868ef}
+.avatar{font-size:17px}
+
+.ticker{
+ max-width:1050px;
+ margin:12px auto;
+ padding:7px 10px;
+ border:1px solid #28356d;
+ border-radius:8px;
+ background:#101a3d;
+ color:#d6e4ff;
+ font-size:12px;
+ display:flex;
+ gap:10px;
+ align-items:center;
+}
+
+.ticker b{
+ background:#2868ef;
+ border-radius:5px;
+ padding:3px 6px;
+ font:700 10px Rajdhani;
+}
+
+.ticker span{flex:1}
+.ticker button{
+ background:none;
+ border:0;
+ color:#aab7e8;
+ font-size:19px;
+}
+
+.page{
+ display:none;
+ max-width:1050px;
+ margin:0 auto;
+ padding:8px 16px 30px;
+}
+
+.page.active{display:block}
+
+.hero{
+ min-height:245px;
+ border:1px solid #26366f;
+ border-radius:18px;
+ overflow:hidden;
+ padding:28px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ background:radial-gradient(circle at 80% 30%,#254caa 0,#17235a 30%,#101633 72%);
+ position:relative;
+}
+
+.eyebrow,.section-head small,.page-title small{
+ font:700 11px Rajdhani;
+ letter-spacing:2px;
+ color:#4edbff;
+}
+
+.hero h1{
+ font:700 clamp(34px,6vw,58px)/.9 Rajdhani;
+ margin:12px 0;
+}
+
+.hero h1 em{font-style:normal;color:#4dd7ff}
+.hero p{color:#b5c2e8}
+
+.primary{
+ border:0;
+ border-radius:9px;
+ background:linear-gradient(100deg,#2868ef,#1e9de9);
+ padding:12px 18px;
+ color:white;
+ font:700 15px 'Hind Siliguri';
+ box-shadow:0 7px 20px #1e67ef38;
+}
+
+.hero-art{
+ width:220px;
+ height:190px;
+ position:relative;
+ display:grid;
+ place-items:center;
+}
+
+.orb{
+ width:155px;
+ height:155px;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 25%,#70edff,#1b59ce 48%,#101633 72%);
+ box-shadow:0 0 55px #27baff77;
+ display:grid;
+ place-items:center;
+ font-size:75px;
+}
+
+.diamond{
+ position:absolute;
+ right:5px;
+ top:8px;
+ font-size:43px;
+ filter:drop-shadow(0 5px 12px #40d8ff);
+}
+
+.hero-label{
+ position:absolute;
+ bottom:4px;
+ left:4px;
+ background:#101633dd;
+ border:1px solid #4c7cff;
+ padding:7px 12px;
+ border-radius:8px;
+ font:600 11px Rajdhani;
+ letter-spacing:2px;
+}
+
+.hero-label b{color:#4bd9ff;font-size:17px}
+
+.support-row{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:9px;
+ margin:15px 0 27px;
+}
+
+.support-row a{
+ background:#18234c;
+ border:1px solid #2c3c79;
+ padding:11px 6px;
+ text-align:center;
+ border-radius:9px;
+ color:#dbeaff;
+ text-decoration:none;
+ font-size:12px;
+}
+
+.section-head{
+ display:flex;
+ justify-content:space-between;
+ align-items:end;
+ margin:23px 0 12px;
+}
+
+.section-head h2{font-size:19px;margin:3px 0 0}
+
+.feature-card{
+ display:flex;
+ align-items:center;
+ gap:13px;
+ padding:13px;
+ border-radius:12px;
+ background:linear-gradient(110deg,#17204b,#111631);
+ border:1px solid #2c3a70;
+}
+
+.crown{font-size:29px;color:#ffca59}
+.feature-card small{
+ display:block;
+ color:var(--muted);
+ font-size:11px;
+}
+
+.tag{
+ margin-left:auto;
+ color:#ffda72;
+ border:1px solid #987c36;
+ border-radius:5px;
+ padding:3px 8px;
+ font:700 11px Rajdhani;
+}
+
+.creator-grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:10px;
+}
+
+.creator{
+ height:105px;
+ border-radius:12px;
+ padding:13px;
+ display:flex;
+ flex-direction:column;
+ justify-content:end;
+ overflow:hidden;
+ position:relative;
+}
+
+.creator:after{
+ content:'🎮';
+ position:absolute;
+ right:12px;
+ top:8px;
+ font-size:48px;
+ opacity:.8;
+}
+
+.creator b{font:700 20px Rajdhani;z-index:1}
+.creator small{z-index:1}
+.c1{background:linear-gradient(130deg,#a32368,#312c81)}
+.c2{background:linear-gradient(130deg,#146a99,#35217a)}
+
+.product-grid{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:10px;
+}
+
+.product{
+ border:1px solid #293363;
+ border-radius:11px;
+ padding:12px;
+ background:linear-gradient(145deg,#171e43,#10152f);
+ min-width:0;
+ position:relative;
+}
+
+.product .gem{font-size:25px}
+.product h3{font-size:14px;margin:6px 0 2px}
+.product p{
+ font:700 17px Rajdhani;
+ color:#62d9ff;
+ margin:0 0 9px;
+}
+
+.product button{
+ width:100%;
+ border:0;
+ border-radius:7px;
+ padding:8px;
+ background:#245ee0;
+ color:white;
+ font-weight:700;
+}
+
+.popular{
+ position:absolute;
+ right:7px;
+ top:7px;
+ background:#ff3d79;
+ border-radius:4px;
+ padding:2px 5px;
+ font-size:9px;
+}
+
+.game-grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:10px;
+}
+
+.game-grid button,.secondary{
+ background:#202951;
+ color:white;
+ border:1px solid #344477;
+ border-radius:9px;
+ padding:12px;
+}
+
+footer{
+ margin-top:35px;
+ border-top:1px solid var(--line);
+ padding:24px 5px;
+ color:#cbd5ff;
+}
+
+footer p{color:var(--muted);font-size:12px}
+.muted{color:var(--muted)}
+.tiny{font-size:11px}
+
+.page-title{margin:20px 0}
+.page-title h1{
+ font:700 30px Rajdhani;
+ margin:4px 0;
+}
+
+.panel{
+ background:linear-gradient(145deg,#151c40,#10152f);
+ border:1px solid #293363;
+ border-radius:14px;
+ padding:17px;
+ margin-bottom:18px;
+}
+
+.panel label{
+ display:block;
+ font-size:13px;
+ color:#c9d4fa;
+ margin:14px 0 6px;
+}
+
+.panel input{
+ width:100%;
+ border:1px solid #343e72;
+ background:#090f29;
+ border-radius:8px;
+ padding:12px;
+ color:white;
+ font:14px 'Hind Siliguri';
+ outline:none;
+}
+
+.panel input:focus{border-color:#3988ff}
+
+.back{
+ border:0;
+ background:none;
+ color:#82b9ff;
+ padding:10px 0;
+}
+
+.selected{
+ padding:12px;
+ background:#202954;
+ border-radius:9px;
+ margin-bottom:12px;
+ font-weight:700;
+}
+
+.selected span{float:right;color:#60dfff}
+
+.pay-options{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:8px;
+}
+
+.pay{
+ border:1px solid #394477;
+ border-radius:8px;
+ padding:10px;
+ color:#dce5ff;
+ background:#1a2249;
+}
+
+.pay.active{
+ background:#1d56be;
+ border-color:#56a1ff;
+}
+
+.payment-note{
+ margin-top:12px;
+ background:#29203b;
+ border:1px solid #5c3d65;
+ border-radius:8px;
+ padding:10px;
+ color:#e9c8ff;
+ font-size:12px;
+}
+
+.full{width:100%;margin-top:16px}
+
+.balance-card{
+ background:#1c2b60;
+ border-radius:10px;
+ padding:16px;
+ color:#aebce9;
+}
+
+.balance-card strong{
+ float:right;
+ color:#61e0ff;
+ font:700 23px Rajdhani;
+}
+
+.amounts{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:7px;
+ margin-top:10px;
+}
+
+.amounts button{
+ background:#202951;
+ border:1px solid #344477;
+ color:white;
+ border-radius:7px;
+ padding:8px;
+}
+
+.empty{text-align:center;padding:45px 15px}
+
+.support-list{display:grid;gap:10px}
+
+.support-list a{
+ display:flex;
+ gap:12px;
+ align-items:center;
+ text-decoration:none;
+ color:white;
+ background:#151d40;
+ border:1px solid #2a3568;
+ border-radius:11px;
+ padding:14px;
+}
+
+.support-list a span{flex:1}
+.support-list small{display:block;color:var(--muted)}
+
+.support-hours{
+ padding:15px;
+ color:var(--muted);
+ font-size:12px;
+}
+
+.support-hours b{color:white}
+.profile-icon{font-size:40px}.bottom-nav{
+ position:fixed;
+ bottom:0;
+ left:0;
+ right:0;
+ z-index:20;
+ display:flex;
+ justify-content:space-around;
+ background:#10152bee;
+ border-top:1px solid #303960;
+ padding:7px 4px max(7px,env(safe-area-inset-bottom));
+ backdrop-filter:blur(14px);
+}
+
+.bottom-nav button{
+ background:none;
+ border:0;
+ color:#8490ba;
+ font-size:21px;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:1px;
+ min-width:52px;
+}
+
+.bottom-nav small{font:11px 'Hind Siliguri'}
+.bottom-nav button.active{color:#61baff}
+
+.toast{
+ position:fixed;
+ bottom:90px;
+ left:50%;
+ transform:translateX(-50%);
+ background:#263c75;
+ color:white;
+ padding:11px 16px;
+ border-radius:9px;
+ z-index:50;
+ display:none;
+ max-width:90%;
+ box-shadow:0 8px 25px #0008;
+}
+
+.admin-tabs{
+ display:flex;
+ gap:8px;
+ margin-bottom:10px;
+ flex-wrap:wrap;
+}
+
+.admin-tabs button{
+ background:#1b244b;
+ color:white;
+ border:1px solid #344477;
+ border-radius:7px;
+ padding:9px 15px;
+ cursor:pointer;
+}
+
+.admin-tabs button.active{background:#245ee0}
+
+.order-row,.admin-product{
+ padding:12px 0;
+ border-bottom:1px solid var(--line);
+ font-size:12px;
+ overflow-wrap:anywhere;
+}
+
+.order-row b,.admin-product b{
+ display:block;
+ font-size:14px;
+}
+
+.order-row select{
+ background:#0b1230;
+ color:white;
+ border:1px solid #354477;
+ padding:7px;
+ border-radius:6px;
+ margin-top:8px;
+}
+
+.order-row button{
+ background:#245ee0;
+ color:white;
+ border:0;
+ border-radius:6px;
+ padding:7px 10px;
+ margin:6px 5px 0 0;
+}
+
+.order-row button:last-child{background:#8c2b4b}
+
+.admin-form{
+ display:grid;
+ gap:8px;
+ margin-top:14px;
+}
+
+.admin-form input,.admin-form select{
+ background:#0b1230;
+ color:white;
+ border:1px solid #354477;
+ padding:10px;
+ border-radius:7px;
+}
+
+.admin-product button{
+ float:right;
+ background:#8c2b4b;
+ color:white;
+ border:0;
+ border-radius:5px;
+ padding:5px 8px;
+}
+
+/* WEBSITE SETTINGS */
+.website-settings{
+ display:grid;
+ gap:14px;
+}
+
+.website-settings .panel{margin-bottom:0}
+
+.website-settings label{
+ display:block;
+ color:#c9d4fa;
+ font-size:13px;
+ margin:13px 0 6px;
+}
+
+.website-settings input,
+.website-settings textarea,
+.website-settings select{
+ width:100%;
+ background:#090f29;
+ color:#fff;
+ border:1px solid #343e72;
+ border-radius:8px;
+ padding:12px;
+ font:14px 'Hind Siliguri';
+ outline:none;
+}
+
+.website-settings input:focus,
+.website-settings textarea:focus,
+.website-settings select:focus{
+ border-color:#3988ff;
+}
+
+.website-settings textarea{
+ min-height:90px;
+ resize:vertical;
+}
+
+.website-settings button{
+ border:0;
+ border-radius:8px;
+ background:linear-gradient(100deg,#2868ef,#1e9de9);
+ padding:10px 15px;
+ color:#fff;
+ font:600 14px 'Hind Siliguri';
+ cursor:pointer;
+}
+
+.setting-image{
+ border:1px dashed #43558f;
+ border-radius:12px;
+ background:#0b1230;
+ padding:14px;
+ margin-top:10px;
+}
+
+.setting-image input[type=file]{
+ padding:10px;
+ background:#111a3c;
+ border:1px solid #303d70;
+ border-radius:8px;
+ width:100%;
+ color:#dce5ff;
+}
+
+.setting-preview{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ min-height:90px;
+ margin-top:12px;
+ padding:10px;
+ border:1px solid #293967;
+ border-radius:10px;
+ background:#080d23;
+ overflow:hidden;
+}
+
+.setting-preview img{
+ display:block;
+ max-width:100%;
+ max-height:190px;
+ object-fit:contain;
+ border-radius:7px;
+}
+
+.setting-preview:empty{display:none}
+
+.setting-image small,
+.website-settings small{
+ display:block;
+ color:var(--muted);
+ font-size:11px;
+ margin-top:7px;
+}
+
+.website-banner{
+ display:block;
+ width:100%;
+ max-width:1050px;
+ max-height:260px;
+ object-fit:cover;
+ margin:12px auto;
+ border:1px solid #293967;
+ border-radius:14px;
+}
+
+.website-banner[hidden]{display:none}
+
+#websiteNotice{overflow-wrap:anywhere}
+
+.setting-actions{
+ display:flex;
+ gap:9px;
+ flex-wrap:wrap;
+ margin-top:14px;
+}
+
+.setting-actions button{
+ flex:1;
+ min-width:110px;
+}
+
+.setting-remove{background:#8c2b4b!important}
+
+button{cursor:pointer}
+
+@media(min-width:700px){
+ .bottom-nav{
+  left:50%;
+  right:auto;
+  transform:translateX(-50%);
+  width:min(620px,95%);
+  border:1px solid #303960;
+  border-radius:15px 15px 0 0;
+ }
+ .product-grid{grid-template-columns:repeat(4,1fr)}
+}
+
+@media(max-width:480px){
+ .hero{padding:20px;min-height:220px}
+ .hero-art{width:130px;height:140px}
+ .orb{width:112px;height:112px;font-size:55px}
+ .hero-label{font-size:9px}
+ .hero h1{font-size:36px}
+ .product-grid{grid-template-columns:repeat(2,1fr)}
+ .ticker{margin:9px 12px}
+ .page{padding-left:12px;padding-right:12px}
+ .website-banner{
+  width:calc(100% - 24px);
+  max-height:180px;
+  margin:10px 12px;
+ }
+ .website-settings .panel{padding:13px}
+ .setting-preview img{max-height:140px}
+}
+
+body{
+ background-repeat:no-repeat;
+ background-position:center top;
+ background-size:cover;
+ background-attachment:fixed;
+}
