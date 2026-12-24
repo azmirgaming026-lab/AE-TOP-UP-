@@ -10,11 +10,10 @@
 <body>
 
 <header class="topbar">
-  <a class="brand" href="#home">
+  <a class="brand" href="#home" onclick="go('home')">
     <span class="brandmark">A</span>
     <span>AE <b>TOP UP</b><small>GAMING STORE</small></span>
   </a>
-
   <div class="top-actions">
     <button class="wallet" onclick="go('wallet')">৳ <span id="balance">0</span></button>
     <button class="login" onclick="go('profile')">Login</button>
@@ -40,9 +39,8 @@
       <span class="eyebrow">FAST • SAFE • EASY</span>
       <h1>GAME TOP-UP<br><em>MADE SIMPLE.</em></h1>
       <p>আপনার পছন্দের গেমে টপ-আপ করুন সহজেই।</p>
-      <button class="primary" onclick="document.getElementById('games').scrollIntoView({behavior:'smooth'})">Explore Packages ↗</button>
+      <button class="primary" onclick="document.getElementById('categories').scrollIntoView({behavior:'smooth'})">Explore Packages ↗</button>
     </div>
-
     <div class="hero-art">
       <div class="orb">⚡</div>
       <div class="diamond">💎</div>
@@ -75,6 +73,44 @@
     <div class="creator c2"><b>GAMING<br>WORLD</b><small>Creator offer</small></div>
   </div>
 
+  <!-- NEW CATEGORIES -->
+  <div class="section-head" id="categories">
+    <div><small>FREE FIRE SERVICES</small><h2>Choose Category 🔥</h2></div>
+  </div>
+
+  <div class="category-grid">
+
+    <button class="category-card" onclick="openCategory('diamond')">
+      <span class="category-icon">💎</span>
+      <b>Diamond</b>
+      <small>Diamond Packages</small>
+      <span class="category-arrow">Explore →</span>
+    </button>
+
+    <button class="category-card" onclick="openCategory('likes')">
+      <span class="category-icon">👍</span>
+      <b>Likes</b>
+      <small>Profile Likes</small>
+      <span class="category-arrow">Explore →</span>
+    </button>
+
+    <button class="category-card" onclick="openCategory('levelup')">
+      <span class="category-icon">🚀</span>
+      <b>Level Up Pass</b>
+      <small>Level Packages</small>
+      <span class="category-arrow">Explore →</span>
+    </button>
+
+    <button class="category-card" onclick="openCategory('weekly')">
+      <span class="category-icon">🎫</span>
+      <b>Weekly / Monthly</b>
+      <small>Membership Packages</small>
+      <span class="category-arrow">Explore →</span>
+    </button>
+
+  </div>
+
+  <!-- OLD FREE FIRE PRODUCTS -->
   <div class="section-head" id="games">
     <div><small>CHOOSE YOUR GAME</small><h2>Free Fire Top-Up 🔥</h2></div>
   </div>
@@ -96,6 +132,50 @@
     <button class="primary" onclick="go('support')">Contact Us →</button>
     <p class="muted">© 2026 AE TOP UP. All rights reserved.</p>
   </footer>
+</section>
+
+<!-- DIAMOND PAGE -->
+<section id="category-diamond" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>FREE FIRE PACKAGES</small>
+    <h1>💎 Diamond</h1>
+    <p class="muted">Choose your Diamond package.</p>
+  </div>
+  <div id="categoryDiamondGrid" class="product-grid"></div>
+</section>
+
+<!-- LIKES PAGE -->
+<section id="category-likes" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>FREE FIRE SERVICES</small>
+    <h1>👍 Likes</h1>
+    <p class="muted">Choose your Likes package.</p>
+  </div>
+  <div id="categoryLikesGrid" class="product-grid"></div>
+</section>
+
+<!-- LEVEL UP PAGE -->
+<section id="category-levelup" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>FREE FIRE SERVICES</small>
+    <h1>🚀 Level Up Pass</h1>
+    <p class="muted">Choose your Level package.</p>
+  </div>
+  <div id="categoryLevelupGrid" class="product-grid"></div>
+</section>
+
+<!-- WEEKLY MONTHLY PAGE -->
+<section id="category-weekly" class="page">
+  <button class="back" onclick="go('home')">← Back</button>
+  <div class="page-title">
+    <small>FREE FIRE MEMBERSHIP</small>
+    <h1>🎫 Weekly / Monthly</h1>
+    <p class="muted">Choose your Membership package.</p>
+  </div>
+  <div id="categoryWeeklyGrid" class="product-grid"></div>
 </section>
 
 <!-- ORDER -->
@@ -143,7 +223,6 @@
 
   <div class="panel">
     <div class="balance-card">Available Balance<strong id="walletBalance">৳0</strong></div>
-
     <p class="muted tiny">Wallet ID: <b id="walletId">Creating...</b></p>
     <p class="muted tiny">Wallet access key এই Browser-এ সংরক্ষিত থাকবে। এটি কাউকে দেবেন না। Browser data মুছলে Wallet access হারাতে পারেন।</p>
 
@@ -201,16 +280,13 @@
       <span>✈</span>
       <span><b>Telegram Support</b><small>AE TOP UP</small></span>↗
     </a>
-
     <a id="whatsappLink" href="https://wa.me/8801952130375" target="_blank" rel="noopener">
       <span>◉</span>
       <span><b>WhatsApp Support</b><small>01952130375</small></span>↗
     </a>
-
     <a href="mailto:support@example.com">
       ✉ <span><b>Email Support</b><small>support@example.com</small></span>↗
     </a>
-
     <div class="support-hours">
       Business hours<br>
       <b>9:00 AM – 11:00 PM (GMT+6)</b>
@@ -221,7 +297,6 @@
 <!-- PROFILE -->
 <section id="profile" class="page">
   <div class="page-title"><small>YOUR ACCOUNT</small><h1>Profile</h1></div>
-
   <div class="panel">
     <div class="profile-icon">👤</div>
     <h2>Welcome to AE TOP UP</h2>
@@ -234,7 +309,6 @@
 <!-- ADMIN -->
 <section id="admin" class="page">
   <button class="back" onclick="go('profile')">← Back</button>
-
   <div class="page-title">
     <small>STORE MANAGEMENT</small>
     <h1>Admin Dashboard</h1>
@@ -253,14 +327,12 @@
       <button onclick="adminTab('products',this)">Products</button>
       <button onclick="adminTab('settings',this)">Website Settings</button>
     </div>
-
     <div id="adminContent" class="panel"></div>
   </div>
 </section>
 
 </main>
 
-<!-- BOTTOM NAV -->
 <nav class="bottom-nav">
   <button class="active" data-page="home" onclick="go('home',this)">⌂<small>Home</small></button>
   <button data-page="wallet" onclick="go('wallet',this)">＋<small>Add Money</small></button>
@@ -270,8 +342,6 @@
 </nav>
 
 <div id="toast" class="toast"></div>
-
 <script src="/app.js"></script>
-
 </body>
 </html>
