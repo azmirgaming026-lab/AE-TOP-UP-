@@ -2,23 +2,23 @@ const express = require('express');
 const helmet = require('helmet');
 const { Pool } = require('pg');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const pool = process.env.DATABASE_URL
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL.includes('localhost')
-        ? false
-        : { rejectUnauthorized: false }
-    })
-  : null;
+if (!process.env.DATABASE_URL || !process.env.ADMIN_PASSWORD) {
+  console.error('DATABASE_URL and ADMIN_PASSWORD are required');
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '30kb' }));
-
-// Serve website files from the same folder as server.js
 app.use(express.static(__dirname));
 
 const seedProducts = [
@@ -34,12 +34,7 @@ const seedProducts = [
   {id:'bs-100',game:'Blood Strike',name:'100 Gold',price:95,category:'Gold',popular:false}
 ];
 
-let memoryProducts = [...seedProducts];
-let memoryOrders = [];
-
 async function init() {
-  if (!pool) return;
-
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
       id TEXT PRIMARY KEY,
@@ -63,251 +58,326 @@ async function init() {
       status TEXT DEFAULT 'Pending',
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS wallets (
+      wallet_id TEXT PRIMARY KEY,
+      balance BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS deposits (
+      id TEXT PRIMARY KEY,
+      wallet_id TEXT NOT NULL REFERENCES wallets(wallet_id),
+      amount INT NOT NULL CHECK (amount >= 10 AND amount <= 50000),
+      method TEXT NOT NULL,
+      sender_number TEXT NOT NULL,
+      trx_id TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      reviewed_at TIMESTAMPTZ
+    );
   `);
 
-  const result = await pool.query('SELECT COUNT(*) FROM products');
-
-  if (Number(result.rows[0].count) === 0) {
+  const count = await pool.query('SELECT COUNT(*) FROM products');
+  if (Number(count.rows[0].count) === 0) {
     for (const p of seedProducts) {
       await pool.query(
-        `INSERT INTO products
-        (id, game, name, price, category, popular)
-        VALUES ($1,$2,$3,$4,$5,$6)`,
+        `INSERT INTO products (id,game,name,price,category,popular)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
         [p.id,p.game,p.name,p.price,p.category,p.popular]
       );
     }
   }
 }
 
-const q = async (sql, args = []) =>
-  pool ? (await pool.query(sql, args)).rows : null;
+const admin = (req,res,next) => {
+  if (req.headers['x-admin-password'] !== process.env.ADMIN_PASSWORD) {
+    return res.status(401).json({error:'Admin login failed'});
+  }
+  next();
+};
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ok:true, service:'AE TOP UP'});
-});
+app.get('/api/health', (req,res) =>
+  res.json({ok:true,service:'AE TOP UP'})
+);
 
-// Configuration
-app.get('/api/config', (req, res) => {
+app.get('/api/config', (req,res) => {
   res.json({
-    telegram: process.env.TELEGRAM_URL || '',
-    whatsapp: process.env.WHATSAPP_URL || ''
+    telegram:process.env.TELEGRAM_URL || '',
+    whatsapp:process.env.WHATSAPP_URL || '',
+    bkash:'01952130375',
+    nagad:'01909666245'
   });
 });
 
-// Products
-app.get('/api/products', async (req, res) => {
+app.get('/api/products', async (req,res) => {
   try {
-    const rows = await q('SELECT * FROM products ORDER BY game, price');
-    res.json(rows || memoryProducts);
-  } catch (e) {
+    const r = await pool.query('SELECT * FROM products ORDER BY game,price');
+    res.json(r.rows);
+  } catch(e) {
     res.status(500).json({error:'Could not load products'});
   }
 });
 
-// Orders
-app.post('/api/orders', async (req, res) => {
-  const {
-    game, product, price, playerId, playerName,
-    paymentMethod, senderNumber, trxId
-  } = req.body || {};
-
-  if (!game || !product || !playerId || !paymentMethod ||
-      !senderNumber || !trxId) {
-    return res.status(400).json({error:'সব তথ্য পূরণ করুন।'});
-  }
-
-  if (!/^[0-9]{6,20}$/.test(String(playerId).trim())) {
-    return res.status(400).json({error:'সঠিক Player ID দিন।'});
-  }
-
-  if (String(trxId).trim().length < 5) {
-    return res.status(400).json({error:'সঠিক Transaction ID দিন।'});
+// Create or retrieve a wallet by ID.
+// Wallet IDs are identifiers, NOT passwords or authentication.
+app.post('/api/wallet', async (req,res) => {
+  const walletId = String(req.body.walletId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(walletId)) {
+    return res.status(400).json({error:'৬-৪০ অক্ষরের Wallet ID দিন।'});
   }
 
   try {
-    const id = 'AZ' + Date.now().toString().slice(-8);
-
-    const row = {
-      id, game, product,
-      price:Number(price) || 0,
-      player_id:String(playerId),
-      player_name:playerName || '',
-      payment_method:paymentMethod,
-      sender_number:senderNumber,
-      trx_id:trxId,
-      status:'Pending'
-    };
-
-    if (pool) {
-      await pool.query(
-        `INSERT INTO orders
-        (id,game,product,price,player_id,player_name,
-        payment_method,sender_number,trx_id,status)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [row.id,row.game,row.product,row.price,row.player_id,
-         row.player_name,row.payment_method,row.sender_number,
-         row.trx_id,row.status]
-      );
-    } else {
-      memoryOrders.unshift(row);
-    }
-
-    res.status(201).json({
-      message:'অর্ডার গ্রহণ করা হয়েছে।',
-      orderId:id,
-      status:'Pending'
-    });
-
-  } catch (e) {
-    res.status(500).json({error:'অর্ডার জমা হয়নি। আবার চেষ্টা করুন।'});
+    await pool.query(
+      'INSERT INTO wallets(wallet_id) VALUES($1) ON CONFLICT DO NOTHING',
+      [walletId]
+    );
+    const r = await pool.query(
+      'SELECT wallet_id,balance FROM wallets WHERE wallet_id=$1',
+      [walletId]
+    );
+    res.json(r.rows[0]);
+  } catch(e) {
+    res.status(500).json({error:'Wallet তৈরি হয়নি।'});
   }
 });
 
-// Admin authentication
-function admin(req, res, next) {
-  const token = req.headers['x-admin-password'];
-
-  if (!process.env.ADMIN_PASSWORD ||
-      token !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({error:'Admin login failed'});
+app.get('/api/wallet/:id', async (req,res) => {
+  const id = String(req.params.id);
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) {
+    return res.status(400).json({error:'Invalid Wallet ID'});
   }
-
-  next();
-}
-
-app.post('/api/admin/login', (req, res) => {
-  if (!process.env.ADMIN_PASSWORD) {
-    return res.status(503).json({
-      error:'Render Environment-এ ADMIN_PASSWORD সেট করুন।'
-    });
+  try {
+    const r = await pool.query(
+      'SELECT wallet_id,balance FROM wallets WHERE wallet_id=$1',[id]
+    );
+    if (!r.rowCount) return res.status(404).json({error:'Wallet পাওয়া যায়নি'});
+    res.json(r.rows[0]);
+  } catch(e) {
+    res.status(500).json({error:'Wallet load failed'});
   }
+});
 
-  if (req.body.password !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({error:'ভুল পাসওয়ার্ড'});
+// Manual deposit request
+app.post('/api/wallet/deposit', async (req,res) => {
+  const walletId = String(req.body.walletId || '').trim();
+  const amount = Number(req.body.amount);
+  const method = String(req.body.method || '');
+  const sender = String(req.body.senderNumber || '').trim();
+  const trx = String(req.body.trxId || '').trim().toUpperCase();
+
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(walletId))
+    return res.status(400).json({error:'সঠিক Wallet ID দিন।'});
+
+  if (!Number.isInteger(amount) || amount < 10 || amount > 50000)
+    return res.status(400).json({error:'১০ থেকে ৫০,০০০ টাকার মধ্যে Amount দিন।'});
+
+  if (!['bKash','Nagad'].includes(method))
+    return res.status(400).json({error:'bKash অথবা Nagad নির্বাচন করুন।'});
+
+  if (!/^01[3-9]\d{8}$/.test(sender))
+    return res.status(400).json({error:'সঠিক Sender Number দিন।'});
+
+  if (!/^[A-Z0-9-]{5,40}$/.test(trx))
+    return res.status(400).json({error:'সঠিক TrxID দিন।'});
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const w = await client.query(
+      'SELECT wallet_id FROM wallets WHERE wallet_id=$1 FOR UPDATE',
+      [walletId]
+    );
+    if (!w.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({error:'আগে Wallet তৈরি করুন।'});
+    }
+
+    const id = 'DP' + crypto.randomBytes(6).toString('hex').toUpperCase();
+
+    await client.query(
+      `INSERT INTO deposits(id,wallet_id,amount,method,sender_number,trx_id)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [id,walletId,amount,method,sender,trx]
+    );
+
+    await client.query('COMMIT');
+    res.status(201).json({ok:true,id,status:'Pending'});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    if (e.code === '23505')
+      return res.status(409).json({error:'এই TrxID আগে জমা দেওয়া হয়েছে।'});
+    res.status(500).json({error:'Deposit request জমা হয়নি।'});
+  } finally {
+    client.release();
   }
+});
 
+app.get('/api/wallet/:id/deposits', async (req,res) => {
+  const id = String(req.params.id);
+  try {
+    const r = await pool.query(
+      `SELECT id,amount,method,status,created_at
+       FROM deposits WHERE wallet_id=$1 ORDER BY created_at DESC LIMIT 50`,
+      [id]
+    );
+    res.json(r.rows);
+  } catch(e) {
+    res.status(500).json({error:'History load failed'});
+  }
+});
+
+// Admin login
+app.post('/api/admin/login', (req,res) => {
+  if (req.body.password !== process.env.ADMIN_PASSWORD)
+    return res.status(401).json({error:'ভুল Admin Password'});
   res.json({ok:true});
 });
 
-// Admin orders
-app.get('/api/admin/orders', admin, async (req, res) => {
+// Admin: deposit list
+app.get('/api/admin/deposits', admin, async (req,res) => {
   try {
-    res.json(await q('SELECT * FROM orders ORDER BY created_at DESC') || memoryOrders);
-  } catch (e) {
+    const r = await pool.query(
+      'SELECT * FROM deposits ORDER BY created_at DESC'
+    );
+    res.json(r.rows);
+  } catch(e) {
+    res.status(500).json({error:'Deposit list load failed'});
+  }
+});
+
+// Admin: approve or reject
+app.patch('/api/admin/deposits/:id', admin, async (req,res) => {
+  const status = req.body.status;
+  if (!['Approved','Rejected'].includes(status))
+    return res.status(400).json({error:'Invalid status'});
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const r = await client.query(
+      'SELECT * FROM deposits WHERE id=$1 FOR UPDATE',
+      [req.params.id]
+    );
+    if (!r.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({error:'Deposit not found'});
+    }
+
+    const d = r.rows[0];
+    if (d.status !== 'Pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({error:'এই request আগে review হয়েছে।'});
+    }
+
+    await client.query(
+      'UPDATE deposits SET status=$1,reviewed_at=NOW() WHERE id=$2',
+      [status,d.id]
+    );
+
+    if (status === 'Approved') {
+      await client.query(
+        'UPDATE wallets SET balance=balance+$1 WHERE wallet_id=$2',
+        [d.amount,d.wallet_id]
+      );
+    }
+
+    await client.query('COMMIT');
+    res.json({ok:true,status});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    res.status(500).json({error:'Deposit review failed'});
+  } finally {
+    client.release();
+  }
+});
+
+// Orders
+app.post('/api/orders', async (req,res) => {
+  const {game,product,price,playerId,playerName,paymentMethod,senderNumber,trxId} = req.body || {};
+  if (!game || !product || !playerId || !paymentMethod || !senderNumber || !trxId)
+    return res.status(400).json({error:'সব তথ্য পূরণ করুন।'});
+
+  if (!/^[0-9]{6,20}$/.test(String(playerId).trim()))
+    return res.status(400).json({error:'সঠিক Player ID দিন।'});
+
+  if (String(trxId).trim().length < 5)
+    return res.status(400).json({error:'সঠিক Transaction ID দিন।'});
+
+  try {
+    const id = 'AZ' + Date.now().toString().slice(-8);
+    await pool.query(
+      `INSERT INTO orders
+       (id,game,product,price,player_id,player_name,payment_method,sender_number,trx_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [id,game,product,Number(price)||0,String(playerId),playerName||'',paymentMethod,senderNumber,trxId]
+    );
+    res.status(201).json({orderId:id,status:'Pending'});
+  } catch(e) {
+    res.status(500).json({error:'অর্ডার জমা হয়নি।'});
+  }
+});
+
+app.get('/api/admin/orders',admin,async(req,res) => {
+  try {
+    const r = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
+    res.json(r.rows);
+  } catch(e) {
     res.status(500).json({error:'Could not load orders'});
   }
 });
 
-// Update order
-app.patch('/api/admin/orders/:id', admin, async (req, res) => {
+app.patch('/api/admin/orders/:id',admin,async(req,res) => {
   const {status} = req.body;
-
-  if (!['Pending','Processing','Completed','Cancelled'].includes(status)) {
+  if (!['Pending','Processing','Completed','Cancelled'].includes(status))
     return res.status(400).json({error:'Invalid status'});
-  }
-
   try {
-    if (pool) {
-      const r = await pool.query(
-        'UPDATE orders SET status=$1 WHERE id=$2 RETURNING *',
-        [status,req.params.id]
-      );
-
-      if (!r.rowCount) {
-        return res.status(404).json({error:'Order not found'});
-      }
-
-      return res.json(r.rows[0]);
-    }
-
-    const order = memoryOrders.find(x => x.id === req.params.id);
-
-    if (!order) {
-      return res.status(404).json({error:'Order not found'});
-    }
-
-    order.status = status;
-    res.json(order);
-
-  } catch (e) {
+    const r = await pool.query(
+      'UPDATE orders SET status=$1 WHERE id=$2 RETURNING *',
+      [status,req.params.id]
+    );
+    if (!r.rowCount) return res.status(404).json({error:'Order not found'});
+    res.json(r.rows[0]);
+  } catch(e) {
     res.status(500).json({error:'Update failed'});
   }
 });
 
-// Add or update product
-app.post('/api/admin/products', admin, async (req, res) => {
-  const {
-    id, game, name, price,
-    category = 'Top-Up',
-    popular = false
-  } = req.body;
-
-  if (!id || !game || !name ||
-      !Number.isFinite(Number(price)) || Number(price) < 1) {
+// Admin products
+app.post('/api/admin/products',admin,async(req,res) => {
+  const {id,game,name,price,category='Top-Up',popular=false} = req.body;
+  if (!id || !game || !name || !Number.isFinite(Number(price)) || Number(price)<1)
     return res.status(400).json({error:'সব তথ্য সঠিকভাবে দিন'});
-  }
-
   try {
-    const p = {
-      id:String(id),
-      game:String(game),
-      name:String(name),
-      price:Number(price),
-      category:String(category),
-      popular:Boolean(popular)
-    };
-
-    if (pool) {
-      await pool.query(
-        `INSERT INTO products
-        (id,game,name,price,category,popular)
-        VALUES ($1,$2,$3,$4,$5,$6)
-        ON CONFLICT(id) DO UPDATE SET
-        game=$2,name=$3,price=$4,category=$5,popular=$6`,
-        [p.id,p.game,p.name,p.price,p.category,p.popular]
-      );
-    } else {
-      memoryProducts = memoryProducts.filter(x => x.id !== p.id);
-      memoryProducts.push(p);
-    }
-
-    res.json(p);
-
-  } catch (e) {
+    const r = await pool.query(
+      `INSERT INTO products(id,game,name,price,category,popular)
+       VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT(id) DO UPDATE SET game=$2,name=$3,price=$4,category=$5,popular=$6
+       RETURNING *`,
+      [String(id),String(game),String(name),Number(price),String(category),Boolean(popular)]
+    );
+    res.json(r.rows[0]);
+  } catch(e) {
     res.status(500).json({error:'Product save failed'});
   }
 });
 
-// Delete product
-app.delete('/api/admin/products/:id', admin, async (req, res) => {
+app.delete('/api/admin/products/:id',admin,async(req,res) => {
   try {
-    if (pool) {
-      await pool.query('DELETE FROM products WHERE id=$1',[req.params.id]);
-    } else {
-      memoryProducts = memoryProducts.filter(x => x.id !== req.params.id);
-    }
-
+    await pool.query('DELETE FROM products WHERE id=$1',[req.params.id]);
     res.json({ok:true});
-
-  } catch (e) {
+  } catch(e) {
     res.status(500).json({error:'Delete failed'});
   }
 });
 
-// Website homepage
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
+app.get('*',(req,res) => res.sendFile(path.join(__dirname,'index.html')));
 
-// Start server
-init()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`AE TOP UP running on ${PORT}`);
-    });
-  })
-  .catch(e => {
-    console.error('Database initialization failed:', e);
-    process.exit(1);
-  });
+init().then(() => {
+  app.listen(PORT,() => console.log('AE TOP UP running on '+PORT));
+}).catch(e => {
+  console.error('Database initialization failed:',e);
+  process.exit(1);
+});
