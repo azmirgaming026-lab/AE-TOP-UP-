@@ -18,7 +18,7 @@ const pool = new Pool({
 });
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: '30kb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(express.static(__dirname));
 
 const seedProducts = [
@@ -34,11 +34,66 @@ const seedProducts = [
   {id:'bs-100',game:'Blood Strike',name:'100 Gold',price:95,category:'Gold',popular:false}
 ];
 
-// FIX: Wallet ID এখন ৬ থেকে ৬৪ অক্ষর গ্রহণ করবে
+const DEFAULT_SETTINGS = {
+  siteName: 'AE TOP UP',
+  logoData: '',
+  bannerData: '',
+  backgroundData: '',
+  contactNumber: '01952130375',
+  whatsapp: 'https://wa.me/8801952130375',
+  telegram: 'https://t.me/Azmirofficial',
+  notice: ''
+};
+
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
 const validWalletId = v => /^[A-Za-z0-9_-]{6,64}$/.test(String(v || ''));
 
 const hashKey = v =>
   crypto.createHash('sha256').update(String(v)).digest('hex');
+
+/* Website Settings helpers */
+
+async function getSettings() {
+  const r = await pool.query(
+    'SELECT key,value FROM site_settings'
+  );
+
+  const settings = { ...DEFAULT_SETTINGS };
+
+  for (const row of r.rows) {
+    if (SETTING_KEYS.includes(row.key)) {
+      settings[row.key] = row.value;
+    }
+  }
+
+  return settings;
+}
+
+function validImageData(value) {
+  if (typeof value !== 'string') return false;
+
+  if (value === '') return true;
+
+  const match = value.match(
+    /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/
+  );
+
+  if (!match) return false;
+
+  const buffer = Buffer.from(match[2], 'base64');
+
+  return buffer.length > 0 && buffer.length <= 700 * 1024;
+}
+
+function validSocialUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 async function init() {
   await pool.query(`
@@ -69,7 +124,23 @@ async function init() {
       trx_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'Pending',
       created_at TIMESTAMPTZ DEFAULT NOW(), reviewed_at TIMESTAMPTZ
     );
+
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
   `);
+
+  /* Default Website Settings */
+  for (const [key,value] of Object.entries(DEFAULT_SETTINGS)) {
+    await pool.query(
+      `INSERT INTO site_settings(key,value)
+       VALUES($1,$2)
+       ON CONFLICT(key) DO NOTHING`,
+      [key,value]
+    );
+  }
 
   const count = await pool.query('SELECT COUNT(*) FROM products');
 
@@ -134,12 +205,119 @@ app.get('/api/health', (req,res) =>
   res.json({ok:true,service:'AE TOP UP'})
 );
 
-app.get('/api/config', (req,res) => res.json({
-  telegram:process.env.TELEGRAM_URL || 'https://t.me/Azmirofficial',
-  whatsapp:process.env.WHATSAPP_URL || 'https://wa.me/8801952130375',
-  bkash:'01952130375',
-  nagad:'01909666245'
-}));
+/* Public Website Settings */
+app.get('/api/site-settings', async (req,res) => {
+  try {
+    res.json(await getSettings());
+  } catch(e) {
+    console.error('Public settings error:', e);
+    res.status(500).json({error:'Could not load website settings'});
+  }
+});
+
+/* Admin Website Settings */
+app.get('/api/admin/site-settings', admin, async (req,res) => {
+  try {
+    res.json(await getSettings());
+  } catch(e) {
+    console.error('Admin settings error:', e);
+    res.status(500).json({error:'Could not load settings'});
+  }
+});
+
+app.put('/api/admin/site-settings', admin, async (req,res) => {
+  const body = req.body || {};
+  const settings = {};
+
+  for (const key of SETTING_KEYS) {
+    if (typeof body[key] !== 'string') {
+      return res.status(400).json({
+        error:'সব Settings সঠিকভাবে পূরণ করুন।'
+      });
+    }
+
+    settings[key] = body[key].trim();
+  }
+
+  if (!settings.siteName || settings.siteName.length > 60) {
+    return res.status(400).json({
+      error:'Website Name ১ থেকে ৬০ অক্ষরের মধ্যে দিন।'
+    });
+  }
+
+  if (settings.contactNumber.length > 25) {
+    return res.status(400).json({error:'Contact Number সঠিক নয়।'});
+  }
+
+  if (settings.notice.length > 500) {
+    return res.status(400).json({error:'Notice সর্বোচ্চ ৫০০ অক্ষর হতে পারবে।'});
+  }
+
+  if (
+    !validSocialUrl(settings.whatsapp) ||
+    !validSocialUrl(settings.telegram)
+  ) {
+    return res.status(400).json({
+      error:'WhatsApp ও Telegram-এর সঠিক HTTPS Link দিন।'
+    });
+  }
+
+  for (const key of ['logoData','bannerData','backgroundData']) {
+    if (!validImageData(settings[key])) {
+      return res.status(400).json({
+        error:'ছবি সঠিক নয় অথবা ৭০০ KB-এর বেশি।'
+      });
+    }
+  }
+
+  try {
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      for (const [key,value] of Object.entries(settings)) {
+        await client.query(
+          `INSERT INTO site_settings(key,value,updated_at)
+           VALUES($1,$2,NOW())
+           ON CONFLICT(key) DO UPDATE SET
+           value=EXCLUDED.value,updated_at=NOW()`,
+          [key,value]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch(e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+
+    res.json({ok:true,settings});
+  } catch(e) {
+    console.error('Settings save error:', e);
+    res.status(500).json({error:'Settings save failed'});
+  }
+});
+
+/* Existing Config API */
+app.get('/api/config', async (req,res) => {
+  try {
+    const s = await getSettings();
+
+    res.json({
+      telegram:s.telegram,
+      whatsapp:s.whatsapp,
+      contactNumber:s.contactNumber,
+      bkash:'01952130375',
+      nagad:'01909666245'
+    });
+  } catch(e) {
+    console.error('Config error:', e);
+    res.status(500).json({error:'Could not load config'});
+  }
+});
 
 app.get('/api/products', async (req,res) => {
   try {
