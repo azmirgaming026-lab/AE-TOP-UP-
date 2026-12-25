@@ -45,7 +45,7 @@ function go(id,btn){
   if(id==='wallet')loadWallet();
 }
 
-/* Product cards */
+/* PRODUCT CARDS */
 function productCards(list){
   return list.map(p=>`
     <article class="product">
@@ -73,9 +73,9 @@ function categorySlug(name){
     .replace(/^-|-$/g,'')||'category';
 }
 
-/* Dynamic category pages */
+/* DYNAMIC CATEGORY PAGES */
 function ensureCategoryPage(category){
-  const key=categorySlug(category.name);
+  const key=categorySlug(category.game+'-'+category.name);
   const pageId='dynamic-category-'+key;
   let page=$(pageId);
 
@@ -118,7 +118,7 @@ function renderCategory(key){
 function renderAllCategories(){
   Object.keys(categoryMap).forEach(renderCategory);
 
-  categories.forEach(category=>{
+  categories.filter(c=>c.is_custom===true).forEach(category=>{
     const ui=ensureCategoryPage(category);
     const box=$(ui.gridId);
     if(!box)return;
@@ -144,7 +144,9 @@ function renderCategoryLinks(){
     games.appendChild(holder);
   }
 
-  holder.innerHTML=categories.map(c=>`
+  const customCategories=categories.filter(c=>c.is_custom===true);
+
+  holder.innerHTML=customCategories.map(c=>`
     <button class="category-card"
       onclick="openDynamicCategory('${esc(c.id)}')">
       <span>${c.image
@@ -156,7 +158,10 @@ function renderCategoryLinks(){
 }
 
 function openDynamicCategory(id){
-  const category=categories.find(c=>String(c.id)===String(id));
+  const category=categories.find(c=>
+    String(c.id)===String(id)&&c.is_custom===true
+  );
+
   if(!category)return;
 
   const ui=ensureCategoryPage(category);
@@ -177,7 +182,7 @@ function openCategory(key){
   go('category-'+key);
 }
 
-/* Load products and categories */
+/* LOAD PRODUCTS AND CUSTOM CATEGORIES */
 async function loadProducts(){
   try{
     const [pr,cr]=await Promise.all([
@@ -188,7 +193,12 @@ async function loadProducts(){
     if(!pr.ok)throw Error('প্যাকেজ লোড করা যায়নি');
 
     products=await pr.json();
-    categories=cr.ok?await cr.json():[];
+
+    const categoryData=cr.ok?await cr.json():[];
+
+    categories=categoryData.filter(c=>
+      c.is_custom===true
+    );
 
     const categoryNames=Object.values(categoryMap).map(c=>c.name);
 
@@ -208,7 +218,7 @@ function filterGame(game){
   toast(game+' packages');
 }
 
-/* Select package */
+/* SELECT PACKAGE */
 function chooseProduct(id){
   selected=products.find(p=>String(p.id)===String(id));
   if(!selected)return;
@@ -220,7 +230,7 @@ function chooseProduct(id){
   go('order');
 }
 
-/* Payment selection */
+/* PAYMENT SELECTION */
 function setMethod(el){
   document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x=>
     x.classList.remove('active')
@@ -321,7 +331,7 @@ async function updateWalletPaymentInfo(){
   }
 }
 
-/* Submit order */
+/* SUBMIT ORDER */
 async function submitOrder(){
   if(!selected)return toast('আগে একটি প্যাকেজ নির্বাচন করুন।');
 
@@ -390,7 +400,7 @@ async function submitOrder(){
   }
 }
 
-/* Wallet credentials */
+/* WALLET CREDENTIALS */
 function walletCredentials(){
   let id=localStorage.getItem('ae_wallet_id');
   let key=localStorage.getItem('ae_wallet_key');
@@ -527,7 +537,7 @@ async function loadDepositHistory(){
     :'No deposit history.';
 }
 
-/* Admin login */
+/* ADMIN LOGIN */
 async function adminLogin(){
   const password=$('adminPassword').value;
 
@@ -592,7 +602,7 @@ async function adminFetch(url,options={}){
   return d;
 }
 
-/* Admin content */
+/* ADMIN CONTENT */
 async function loadAdmin(tab){
   const box=$('adminContent');
   if(!box)return;
@@ -653,35 +663,39 @@ async function loadAdmin(tab){
   }
 }
 
-/* Admin category management */
+/* ADMIN CATEGORY MANAGEMENT */
 async function loadAdminCategories(){
   const box=$('adminContent');
   const list=await adminFetch('/api/admin/categories');
 
-  categories=list;
+  /* পুরোনো System Category বাদ, শুধু Admin-created Category */
+  categories=list.filter(c=>c.is_custom===true);
 
   box.innerHTML=`
     <h3>Category Management</h3>
-    <p class="muted">নতুন Category তৈরি, পরিবর্তন ও মুছে ফেলতে পারবে।</p>
+    <p class="muted">Admin Panel থেকে নিজের প্রয়োজনমতো Category তৈরি করতে পারবে।</p>
 
     <form class="admin-form" onsubmit="saveCategory(event)">
       <h3>Add New Category</h3>
-      <input name="name" placeholder="Category name" required>
-      <input name="game" placeholder="Game name" value="Free Fire" required>
+      <input name="name" placeholder="Category name" required maxlength="80">
+      <input name="game" placeholder="Game name" value="Free Fire" required maxlength="80">
       <input name="image" placeholder="Image URL (optional)">
-      <input name="description" placeholder="Description (optional)">
+      <input name="description" placeholder="Description (optional)" maxlength="1000">
       <button class="primary">Add Category</button>
     </form>
 
-    <h3>Existing Categories</h3>
-    ${list.length?list.map(c=>`
+    <h3>My Custom Categories (${categories.length})</h3>
+
+    ${categories.length?categories.map(c=>`
       <div class="order-row">
+        ${c.image?`<img src="${esc(c.image)}" alt="" style="width:60px;height:60px;object-fit:contain">`:''}
         <b>${esc(c.name)}</b> · ${esc(c.game)}
         <p>${esc(c.description||'')}</p>
+        <p>Packages: ${Number(c.package_count||0)}</p>
         <button onclick="editCategory('${esc(c.id)}')">Edit</button>
         <button onclick="deleteCategory('${esc(c.id)}')">Delete</button>
       </div>
-    `).join(''):'No categories found.'}
+    `).join(''):'এখনো কোনো Custom Category তৈরি করা হয়নি।'}
   `;
 }
 
@@ -698,6 +712,7 @@ async function saveCategory(e){
     });
 
     toast('Category তৈরি হয়েছে।');
+
     await loadProducts();
     await loadAdminCategories();
   }catch(e){
@@ -728,6 +743,7 @@ async function editCategory(id){
     });
 
     toast('Category updated');
+
     await loadProducts();
     await loadAdminCategories();
   }catch(e){
@@ -736,7 +752,7 @@ async function editCategory(id){
 }
 
 async function deleteCategory(id){
-  if(!confirm('এই Category মুছে ফেলবেন? এতে কোনো Package থাকলে Server মুছতে দেবে না।'))return;
+  if(!confirm('এই Category মুছে ফেলবেন? এতে কোনো Package থাকলে মুছতে পারবে না।'))return;
 
   try{
     await adminFetch('/api/admin/categories/'+encodeURIComponent(id),{
@@ -744,6 +760,7 @@ async function deleteCategory(id){
     });
 
     toast('Category deleted');
+
     await loadProducts();
     await loadAdminCategories();
   }catch(e){
@@ -751,10 +768,17 @@ async function deleteCategory(id){
   }
 }
 
-/* Admin package management */
+/* ADMIN PACKAGE MANAGEMENT */
 async function loadAdminProducts(){
   const box=$('adminContent');
-  const ps=await adminFetch('/api/admin/products');
+
+  const [ps,categoryList]=await Promise.all([
+    adminFetch('/api/admin/products'),
+    adminFetch('/api/admin/categories')
+  ]);
+
+  /* Inactive Package-ও Edit করার জন্য আলাদা তালিকা */
+  categories=categoryList.filter(c=>c.is_custom===true);
 
   box.innerHTML=`
     <h3>Package Management</h3>
@@ -784,7 +808,7 @@ async function loadAdminProducts(){
       <label>Category</label>
       <select name="category" required>
         ${categories.map(c=>`
-          <option value="${esc(c.name)}">${esc(c.name)}</option>
+          <option value="${esc(c.name)}">${esc(c.name)} (${esc(c.game)})</option>
         `).join('')}
         ${Object.values(categoryMap).map(c=>`
           <option value="${esc(c.name)}">${esc(c.name)}</option>
@@ -805,10 +829,16 @@ async function loadAdminProducts(){
       <button class="primary">Save Package</button>
     </form>
   `;
+
+  /* Edit-এর জন্য Admin থেকে পাওয়া সব Package সংরক্ষণ */
+  window.adminProductList=ps;
 }
 
 async function editProduct(id){
-  const p=products.find(x=>String(x.id)===String(id));
+  const p=(window.adminProductList||[]).find(x=>
+    String(x.id)===String(id)
+  );
+
   if(!p)return;
 
   const name=prompt('Package name:',p.name);
@@ -842,6 +872,7 @@ async function editProduct(id){
     });
 
     toast('Package updated');
+
     await loadProducts();
     await loadAdminProducts();
   }catch(e){
@@ -849,7 +880,7 @@ async function editProduct(id){
   }
 }
 
-/* Website Settings */
+/* WEBSITE SETTINGS */
 async function loadWebsiteSettings(){
   const box=$('adminContent');
 
@@ -1006,7 +1037,7 @@ async function saveWebsiteSettings(e){
   }
 }
 
-/* Apply public settings */
+/* APPLY PUBLIC SETTINGS */
 async function applyWebsiteSettings(){
   try{
     const r=await fetch('/api/site-settings');
@@ -1028,7 +1059,7 @@ async function applyWebsiteSettings(){
       const brandmark=document.querySelector('.brandmark');
       if(brandmark){
         brandmark.innerHTML=
-          `<img src="${s.logoData}" alt="Logo" style="width:100%;height:100%;object-fit:contain">`;
+          `<img src="${esc(s.logoData)}" alt="Logo" style="width:100%;height:100%;object-fit:contain">`;
       }
     }
 
@@ -1071,7 +1102,7 @@ async function applyWebsiteSettings(){
   }
 }
 
-/* Admin actions */
+/* ADMIN ACTIONS */
 async function reviewDeposit(id,status){
   if(!confirm(
     status==='Approved'
@@ -1147,7 +1178,7 @@ async function deleteProduct(id){
   }
 }
 
-/* Start */
+/* START */
 ensureWalletPaymentUI();
 
 fetch('/api/config')
