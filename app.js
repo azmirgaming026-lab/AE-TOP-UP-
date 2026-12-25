@@ -1,173 +1,225 @@
-let products=[], categories=[], selected=null;
-let paymentMethod='bKash', walletMethod='bKash';
-let adminKey='', currentAdminTab='orders';
-let siteSettings={};
+let products = [], categories = [], selected = null;
+let paymentMethod = 'bKash', walletMethod = 'bKash';
+let adminKey = '', currentAdminTab = 'orders';
+let siteSettings = {};
 
-const $=id=>document.getElementById(id);
-const money=n=>'৳'+Number(n||0).toLocaleString('en-US');
+const $ = id => document.getElementById(id);
+const money = n => '৳' + Number(n || 0).toLocaleString('en-US');
 
-const categoryMap={
-  diamond:{name:'Diamond',grid:'categoryDiamondGrid'},
-  likes:{name:'Likes',grid:'categoryLikesGrid'},
-  levelup:{name:'Level Up Pass',grid:'categoryLevelupGrid'},
-  weekly:{name:'Weekly / Monthly',grid:'categoryWeeklyGrid'}
+const categoryMap = {
+  diamond: { name: 'Diamond', grid: 'categoryDiamondGrid' },
+  likes: { name: 'Likes', grid: 'categoryLikesGrid' },
+  levelup: { name: 'Level Up Pass', grid: 'categoryLevelupGrid' },
+  weekly: { name: 'Weekly / Monthly', grid: 'categoryWeeklyGrid' }
 };
 
-function toast(s){
-  const t=$('toast');
-  if(!t)return;
-  t.textContent=s;
-  t.style.display='block';
+function toast(message) {
+  const t = $('toast');
+  if (!t) return;
+  t.textContent = message;
+  t.style.display = 'block';
   clearTimeout(window.toastTimer);
-  window.toastTimer=setTimeout(()=>t.style.display='none',3500);
+  window.toastTimer = setTimeout(() => t.style.display = 'none', 3500);
 }
 
-function esc(v){
-  return String(v??'').replace(/[&<>"']/g,c=>({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;'
   }[c]));
 }
 
-function go(id,btn){
-  document.querySelectorAll('.page').forEach(p=>
-    p.classList.toggle('active',p.id===id)
-  );
+function same(a, b) {
+  return String(a ?? '').trim().toLowerCase() ===
+         String(b ?? '').trim().toLowerCase();
+}
 
-  document.querySelectorAll('.bottom-nav button').forEach(b=>
-    b.classList.toggle('active',b.dataset.page===id)
-  );
+function go(id, btn) {
+  document.querySelectorAll('.page').forEach(page => {
+    page.classList.toggle('active', page.id === id);
+  });
 
-  if(btn&&btn.dataset.page)btn.classList.add('active');
+  document.querySelectorAll('.bottom-nav button').forEach(button => {
+    button.classList.toggle('active', button.dataset.page === id);
+  });
 
-  window.scrollTo({top:0,behavior:'smooth'});
+  if (btn?.dataset.page) btn.classList.add('active');
 
-  if(id==='admin'&&adminKey)loadAdmin(currentAdminTab);
-  if(id==='wallet')loadWallet();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (id === 'admin' && adminKey) loadAdmin(currentAdminTab);
+  if (id === 'wallet') loadWallet();
 }
 
 /* PRODUCT CARDS */
 
-function productCards(list){
-  return list.map(p=>`
+function productCards(list) {
+  if (!list.length) {
+    return '<p class="muted">এই ক্যাটাগরিতে কোনো প্যাকেজ নেই।</p>';
+  }
+
+  return list.map(p => `
     <article class="product">
       ${p.image
-        ?`<img src="${esc(p.image)}" alt="${esc(p.name)}" style="width:100%;height:110px;object-fit:contain">`
-        :'<span class="gem">💎</span>'}
-      ${p.popular?'<span class="popular">POPULAR</span>':''}
+        ? `<img src="${esc(p.image)}" alt="${esc(p.name)}"
+             style="width:100%;height:110px;object-fit:contain">`
+        : '<span class="gem">💎</span>'}
+
+      ${p.popular ? '<span class="popular">POPULAR</span>' : ''}
+
       <h3>${esc(p.name)}</h3>
-      ${p.description?`<p>${esc(p.description)}</p>`:''}
+      ${p.description ? `<p>${esc(p.description)}</p>` : ''}
       <p>${money(p.price)}</p>
-      <button onclick="chooseProduct('${esc(p.id)}')">Buy Now</button>
+
+      <button type="button"
+        onclick="chooseProduct('${esc(p.id)}')">
+        Buy Now
+      </button>
     </article>
-  `).join('')||'<p class="muted">এই ক্যাটাগরিতে কোনো প্যাকেজ নেই।</p>';
+  `).join('');
 }
 
-function renderProducts(list){
-  const box=$('productGrid');
-  if(box)box.innerHTML=productCards(list);
+function renderProducts(list) {
+  const box = $('productGrid');
+  if (box) box.innerHTML = productCards(list);
 }
 
-function categorySlug(name){
-  return String(name||'category').toLowerCase()
-    .replace(/[^a-z0-9]+/g,'-')
-    .replace(/^-|-$/g,'')||'category';
+function categorySlug(value) {
+  return String(value || 'category')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'category';
+}
+
+/* CATEGORY PACKAGE FILTER */
+
+function getCategoryProducts(category) {
+  return products.filter(p =>
+    same(p.category, category.name) &&
+    same(p.game, category.game)
+  );
+}
+
+function getStaticCategoryProducts(key) {
+  const category = categoryMap[key];
+  if (!category) return [];
+
+  return products.filter(p =>
+    same(p.game, 'Free Fire') &&
+    same(p.category, category.name)
+  );
 }
 
 /* DYNAMIC CATEGORY PAGES */
 
-function ensureCategoryPage(category){
-  const key=categorySlug(String(category.id));
-  const pageId='dynamic-category-'+key;
-  let page=$(pageId);
+function ensureCategoryPage(category) {
+  const key = categorySlug(category.id);
+  const pageId = 'dynamic-category-' + key;
+  let page = $(pageId);
 
-  if(!page){
-    page=document.createElement('section');
-    page.className='page';
-    page.id=pageId;
+  if (!page) {
+    page = document.createElement('section');
+    page.className = 'page';
+    page.id = pageId;
 
-    page.innerHTML=`
+    page.innerHTML = `
       <div class="section-heading">
+        <button type="button" onclick="go('home')">
+          ← Back
+        </button>
         <h2>${esc(category.name)}</h2>
-        <p class="muted">${esc(category.description||'পছন্দের Package নির্বাচন করুন।')}</p>
+        <p class="muted">
+          ${esc(category.description || 'পছন্দের Package নির্বাচন করুন।')}
+        </p>
       </div>
+
       <div class="product-grid" id="dynamic-grid-${key}"></div>
     `;
 
-    const orderPage=$('order');
+    const orderPage = $('order');
 
-    if(orderPage){
-      orderPage.parentNode.insertBefore(page,orderPage);
-    }else{
+    if (orderPage?.parentNode) {
+      orderPage.parentNode.insertBefore(page, orderPage);
+    } else {
       document.body.appendChild(page);
     }
   }
 
-  const heading=page.querySelector('h2');
-  const description=page.querySelector('.muted');
+  const heading = page.querySelector('h2');
+  const description = page.querySelector('.muted');
 
-  if(heading)heading.textContent=category.name;
-  if(description){
-    description.textContent=category.description||'পছন্দের Package নির্বাচন করুন।';
+  if (heading) heading.textContent = category.name;
+  if (description) {
+    description.textContent =
+      category.description || 'পছন্দের Package নির্বাচন করুন।';
   }
 
   return {
     pageId,
-    gridId:'dynamic-grid-'+key
+    gridId: 'dynamic-grid-' + key
   };
 }
 
-/* STATIC CATEGORY RENDERING */
+/* STATIC CATEGORY PAGES */
 
-function renderCategory(key){
-  const category=categoryMap[key];
-  if(!category)return;
+function renderCategory(key) {
+  const category = categoryMap[key];
+  if (!category) return;
 
-  const box=$(category.grid);
-  if(!box)return;
+  const box = $(category.grid);
+  if (!box) return;
 
-  box.innerHTML=productCards(products.filter(p=>
-    p.game==='Free Fire'&&p.category===category.name
-  ));
+  box.innerHTML = productCards(getStaticCategoryProducts(key));
 }
 
-/* RENDER ALL CATEGORIES */
+function openCategory(key) {
+  if (!categoryMap[key]) return;
 
-function renderAllCategories(){
-
-  Object.keys(categoryMap).forEach(renderCategory);
-
-  categories.forEach(category=>{
-    const ui=ensureCategoryPage(category);
-    const box=$(ui.gridId);
-
-    if(box){
-      box.innerHTML=productCards(products.filter(p=>
-        p.category===category.name&&p.game===category.game
-      ));
-    }
-  });
-
-  renderCategoryLinks();
+  renderCategory(key);
+  go('category-' + key);
 }
 
-/* HOME PAGE EXPLORE CATEGORY BOXES */
+/* OPEN CUSTOM CATEGORY */
 
-function renderCategoryLinks(){
+function openDynamicCategory(id) {
+  const category = categories.find(c =>
+    String(c.id) === String(id)
+  );
 
-  let holder=$('dynamicCategoryLinks');
+  if (!category) {
+    toast('Category পাওয়া যায়নি।');
+    return;
+  }
 
-  if(!holder){
-    const home=$('home');
-    if(!home)return;
+  const ui = ensureCategoryPage(category);
+  const box = $(ui.gridId);
 
-    holder=document.createElement('section');
-    holder.id='dynamicCategoryLinks';
-    holder.className='section';
+  if (box) {
+    box.innerHTML = productCards(getCategoryProducts(category));
+  }
 
-    holder.innerHTML=`
+  go(ui.pageId);
+}
+
+/* EXPLORE CATEGORY CARDS */
+
+function renderCategoryLinks() {
+  const home = $('home');
+  if (!home) return;
+
+  let holder = $('dynamicCategoryLinks');
+
+  if (!holder) {
+    holder = document.createElement('section');
+    holder.id = 'dynamicCategoryLinks';
+    holder.className = 'section';
+
+    holder.innerHTML = `
       <div class="section-heading">
         <h2>Explore Categories</h2>
-        <p class="muted">আপনার পছন্দের ক্যাটাগরি নির্বাচন করুন</p>
+        <p class="muted">
+          আপনার পছন্দের ক্যাটাগরি নির্বাচন করুন
+        </p>
       </div>
 
       <div class="category-grid" id="exploreCategoryGrid"></div>
@@ -176,208 +228,226 @@ function renderCategoryLinks(){
     home.appendChild(holder);
   }
 
-  const grid=$('exploreCategoryGrid');
-  if(!grid)return;
+  const grid = $('exploreCategoryGrid');
+  if (!grid) return;
 
-  grid.innerHTML=categories.map(c=>`
-    <button
-      type="button"
-      class="category-card"
-      onclick="openDynamicCategory('${esc(c.id)}')">
+  const staticCards = Object.entries(categoryMap).map(([key, c]) => ({
+    id: key,
+    name: c.name,
+    game: 'Free Fire',
+    image: '',
+    description: 'Free Fire Packages',
+    type: 'static'
+  }));
 
-      <span>
-        ${c.image
-          ?`<img src="${esc(c.image)}" alt="${esc(c.name)}" style="width:55px;height:55px;object-fit:contain">`
-          :'🎮'}
-      </span>
+  const customCards = categories.map(c => ({
+    ...c,
+    type: 'custom'
+  }));
 
-      <b>${esc(c.name)}</b>
-      <small>Explore Now →</small>
+  const allCards = [...staticCards, ...customCards];
 
-    </button>
-  `).join('')||'<p class="muted">এখনো কোনো Category তৈরি করা হয়নি।</p>';
+  grid.innerHTML = allCards.map(c => {
+    const image = c.image
+      ? `<img src="${esc(c.image)}" alt="${esc(c.name)}"
+           style="width:55px;height:55px;object-fit:contain">`
+      : '🎮';
+
+    const action = c.type === 'static'
+      ? `openCategory('${esc(c.id)}')`
+      : `openDynamicCategory('${esc(c.id)}')`;
+
+    return `
+      <article class="category-card">
+        <div class="category-card-image">${image}</div>
+        <b>${esc(c.name)}</b>
+        <small>${esc(c.game || 'Free Fire')}</small>
+
+        <button type="button" onclick="${action}">
+          Explore →
+        </button>
+      </article>
+    `;
+  }).join('');
 }
 
-/* OPEN CUSTOM CATEGORY */
+/* RENDER ALL CATEGORIES */
 
-function openDynamicCategory(id){
+function renderAllCategories() {
+  Object.keys(categoryMap).forEach(renderCategory);
 
-  const category=categories.find(c=>
-    String(c.id)===String(id)
-  );
+  categories.forEach(category => {
+    const ui = ensureCategoryPage(category);
+    const box = $(ui.gridId);
 
-  if(!category)return;
+    if (box) {
+      box.innerHTML = productCards(getCategoryProducts(category));
+    }
+  });
 
-  const ui=ensureCategoryPage(category);
-  const box=$(ui.gridId);
-
-  if(box){
-    box.innerHTML=productCards(products.filter(p=>
-      p.category===category.name&&p.game===category.game
-    ));
-  }
-
-  go(ui.pageId);
-}
-
-/* OPEN STATIC CATEGORY */
-
-function openCategory(key){
-  if(!categoryMap[key])return;
-
-  renderCategory(key);
-  go('category-'+key);
+  renderCategoryLinks();
 }
 
 /* LOAD PRODUCTS AND CATEGORIES */
 
-async function loadProducts(){
-
-  try{
-    const [pr,cr]=await Promise.all([
+async function loadProducts() {
+  try {
+    const [productResponse, categoryResponse] = await Promise.all([
       fetch('/api/products'),
       fetch('/api/categories')
     ]);
 
-    if(!pr.ok)throw Error('প্যাকেজ লোড করা যায়নি');
+    if (!productResponse.ok) {
+      throw Error('প্যাকেজ লোড করা যায়নি');
+    }
 
-    products=await pr.json();
+    products = await productResponse.json();
 
-    const categoryData=cr.ok?await cr.json():[];
+    /*
+      IMPORTANT:
+      তোমার server.js-এর public /api/categories
+      শুধু active custom categories পাঠায়।
+      সেখানে is_custom field না থাকলেও Category দেখাবে।
+    */
+    categories = categoryResponse.ok
+      ? await categoryResponse.json()
+      : [];
 
-    categories=categoryData.filter(c=>
-      c.is_custom===true||
-      c.is_custom===1||
-      c.is_custom==='true'
-    );
+    if (!Array.isArray(categories)) categories = [];
+    if (!Array.isArray(products)) products = [];
 
-    const categoryNames=Object.values(categoryMap).map(c=>c.name);
+    const staticNames = Object.values(categoryMap).map(c => c.name);
 
-    renderProducts(products.filter(p=>
-      p.game==='Free Fire'&&!categoryNames.includes(p.category)
+    renderProducts(products.filter(p =>
+      same(p.game, 'Free Fire') &&
+      !staticNames.some(name => same(name, p.category))
     ));
 
     renderAllCategories();
 
-  }catch(e){
-    toast(e.message||'প্যাকেজ লোড করা যায়নি');
+  } catch (e) {
+    toast(e.message || 'প্যাকেজ লোড করা যায়নি');
   }
 }
 
-function filterGame(game){
+function filterGame(game) {
+  renderProducts(products.filter(p => same(p.game, game)));
 
-  renderProducts(products.filter(p=>p.game===game));
+  $('games')?.scrollIntoView({ behavior: 'smooth' });
 
-  $('games')?.scrollIntoView({behavior:'smooth'});
-
-  toast(game+' packages');
+  toast(game + ' packages');
 }
 
 /* SELECT PACKAGE */
 
-function chooseProduct(id){
+function chooseProduct(id) {
+  selected = products.find(p => String(p.id) === String(id));
 
-  selected=products.find(p=>String(p.id)===String(id));
+  if (!selected) {
+    toast('Package পাওয়া যায়নি।');
+    return;
+  }
 
-  if(!selected)return;
+  const selectedBox = $('selectedProduct');
 
-  $('selectedProduct').innerHTML=
-    `${esc(selected.game)} · ${esc(selected.name)} <span>${money(selected.price)}</span>`;
+  if (selectedBox) {
+    selectedBox.innerHTML = `
+      ${esc(selected.game)} · ${esc(selected.name)}
+      <span>${money(selected.price)}</span>
+    `;
+  }
 
   updateWalletPaymentInfo();
-
   go('order');
 }
 
-/* PAYMENT */
+/* PAYMENT METHODS */
 
-function setMethod(el){
+function setMethod(el) {
+  if (!el) return;
 
-  document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x=>
-    x.classList.remove('active')
-  );
+  document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x => {
+    x.classList.remove('active');
+  });
 
   el.classList.add('active');
+  paymentMethod = el.dataset.method || 'bKash';
 
-  paymentMethod=el.dataset.method;
+  const manual = $('manualPaymentFields');
+  if (manual) manual.hidden = false;
 
-  const manual=$('manualPaymentFields');
-  if(manual)manual.hidden=false;
-
-  const info=$('walletOrderInfo');
-  if(info)info.hidden=true;
+  const info = $('walletOrderInfo');
+  if (info) info.hidden = true;
 }
 
-function selectWalletPayment(){
+function selectWalletPayment() {
+  paymentMethod = 'Wallet';
 
-  paymentMethod='Wallet';
-
-  document.querySelectorAll('.pay').forEach(x=>
-    x.classList.remove('active')
-  );
+  document.querySelectorAll('.pay').forEach(x => {
+    x.classList.remove('active');
+  });
 
   $('walletOrderButton')?.classList.add('active');
 
-  const manual=$('manualPaymentFields');
-  if(manual)manual.hidden=true;
+  const manual = $('manualPaymentFields');
+  if (manual) manual.hidden = true;
 
-  const info=$('walletOrderInfo');
-  if(info)info.hidden=false;
+  const info = $('walletOrderInfo');
+  if (info) info.hidden = false;
 
   updateWalletPaymentInfo();
 }
 
-function ensureWalletPaymentUI(){
+function ensureWalletPaymentUI() {
+  const existing = document.querySelector('.pay');
 
-  const existing=document.querySelector('.pay');
+  if (!existing || $('walletOrderButton')) return;
 
-  if(!existing||$('walletOrderButton'))return;
-
-  const button=document.createElement('button');
-
-  button.type='button';
-  button.id='walletOrderButton';
-  button.className='pay wallet-pay';
-  button.textContent='Wallet Balance';
-  button.onclick=selectWalletPayment;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'walletOrderButton';
+  button.className = 'pay wallet-pay';
+  button.textContent = 'Wallet Balance';
+  button.onclick = selectWalletPayment;
 
   existing.parentNode.appendChild(button);
 
-  const info=document.createElement('div');
+  const info = document.createElement('div');
+  info.id = 'walletOrderInfo';
+  info.hidden = true;
+  info.className = 'order-row';
 
-  info.id='walletOrderInfo';
-  info.hidden=true;
-  info.className='order-row';
-
-  info.innerHTML=`
+  info.innerHTML = `
     <b>Wallet Payment</b>
-    <p>Wallet Balance: <strong id="orderWalletBalance">লোড হচ্ছে...</strong></p>
-    <button type="button" onclick="go('wallet')">Add Balance</button>
+    <p>
+      Wallet Balance:
+      <strong id="orderWalletBalance">লোড হচ্ছে...</strong>
+    </p>
+    <button type="button" onclick="go('wallet')">
+      Add Balance
+    </button>
   `;
 
   existing.parentNode.appendChild(info);
 
-  const manual=document.createElement('div');
-  manual.id='manualPaymentFields';
+  const manual = document.createElement('div');
+  manual.id = 'manualPaymentFields';
 
-  const sender=$('senderNumber');
-  const trx=$('trxId');
+  const sender = $('senderNumber');
+  const trx = $('trxId');
 
-  if(sender&&trx){
+  if (sender && trx) {
+    const parent = sender.closest('.form-group') || sender.parentElement;
+    const trxParent = trx.closest('.form-group') || trx.parentElement;
 
-    const parent=sender.closest('.form-group')||sender.parentElement;
-    const trxParent=trx.closest('.form-group')||trx.parentElement;
+    if (parent && trxParent) {
+      const wrapper = document.createElement('div');
+      wrapper.id = 'manualPaymentWrapper';
 
-    if(parent&&trxParent){
-
-      const wrapper=document.createElement('div');
-      wrapper.id='manualPaymentWrapper';
-
-      parent.parentNode.insertBefore(wrapper,parent);
+      parent.parentNode.insertBefore(wrapper, parent);
 
       wrapper.appendChild(parent);
       wrapper.appendChild(trxParent);
-
       manual.appendChild(wrapper);
 
       info.parentNode.appendChild(manual);
@@ -385,381 +455,360 @@ function ensureWalletPaymentUI(){
   }
 }
 
-async function updateWalletPaymentInfo(){
+async function updateWalletPaymentInfo() {
+  if (paymentMethod !== 'Wallet') return;
 
-  if(paymentMethod!=='Wallet')return;
+  try {
+    const c = await walletSetup();
+    const d = await walletFetch(
+      '/api/wallet/' + encodeURIComponent(c.walletId)
+    );
 
-  try{
+    const balance = $('orderWalletBalance');
+    if (balance) balance.textContent = money(d.balance);
 
-    const c=await walletSetup();
-
-    const d=await walletFetch('/api/wallet/'+encodeURIComponent(c.walletId));
-
-    const balance=$('orderWalletBalance');
-
-    if(balance)balance.textContent=money(d.balance);
-
-    if(selected&&Number(d.balance)<Number(selected.price)){
+    if (selected && Number(d.balance) < Number(selected.price)) {
       toast('Wallet Balance পর্যাপ্ত নয়। আগে Wallet-এ টাকা যোগ করুন।');
     }
-
-  }catch(e){
-
-    const balance=$('orderWalletBalance');
-
-    if(balance)balance.textContent='লোড করা যায়নি';
+  } catch (e) {
+    const balance = $('orderWalletBalance');
+    if (balance) balance.textContent = 'লোড করা যায়নি';
   }
 }
 
 /* SUBMIT ORDER */
 
-async function submitOrder(){
+async function submitOrder() {
+  if (!selected) {
+    return toast('আগে একটি প্যাকেজ নির্বাচন করুন।');
+  }
 
-  if(!selected)return toast('আগে একটি প্যাকেজ নির্বাচন করুন।');
+  const playerId = $('playerId')?.value.trim() || '';
+  const playerName = $('playerName')?.value.trim() || '';
 
-  const playerId=$('playerId').value.trim();
-  const playerName=$('playerName').value.trim();
+  if (!playerId) return toast('Player ID দিন।');
 
-  if(!playerId)return toast('Player ID দিন।');
-
-  const body={
-    productId:selected.id,
-    game:selected.game,
-    product:selected.name,
+  const body = {
+    productId: selected.id,
+    game: selected.game,
+    product: selected.name,
     playerId,
     playerName
   };
 
-  try{
+  try {
+    let r, d;
 
-    let r,d;
+    if (paymentMethod === 'Wallet') {
+      const c = await walletSetup();
 
-    if(paymentMethod==='Wallet'){
-
-      const c=await walletSetup();
-
-      r=await fetch('/api/orders/wallet',{
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'x-wallet-key':c.walletKey
+      r = await fetch('/api/orders/wallet', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-wallet-key': c.walletKey
         },
-        body:JSON.stringify(body)
+        body: JSON.stringify(body)
       });
 
-      d=await r.json();
+      d = await r.json();
 
-      if(!r.ok)throw Error(d.error||'Wallet Order জমা হয়নি');
+      if (!r.ok) {
+        throw Error(d.error || 'Wallet Order জমা হয়নি');
+      }
+    } else {
+      body.paymentMethod = paymentMethod;
+      body.senderNumber = $('senderNumber')?.value.trim() || '';
+      body.trxId = $('trxId')?.value.trim() || '';
 
-    }else{
-
-      body.paymentMethod=paymentMethod;
-      body.senderNumber=$('senderNumber')?.value.trim()||'';
-      body.trxId=$('trxId')?.value.trim()||'';
-
-      if(!body.senderNumber||!body.trxId){
+      if (!body.senderNumber || !body.trxId) {
         return toast('Sender Number এবং TrxID দিন।');
       }
 
-      r=await fetch('/api/orders',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body)
+      r = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
       });
 
-      d=await r.json();
+      d = await r.json();
 
-      if(!r.ok)throw Error(d.error||'অর্ডার জমা হয়নি');
+      if (!r.ok) {
+        throw Error(d.error || 'অর্ডার জমা হয়নি');
+      }
     }
 
-    toast('অর্ডার হয়েছে! ID: '+d.orderId);
+    toast('অর্ডার হয়েছে! ID: ' + d.orderId);
 
-    ['playerId','playerName','senderNumber','trxId'].forEach(id=>{
-      if($(id))$(id).value='';
+    ['playerId', 'playerName', 'senderNumber', 'trxId'].forEach(id => {
+      if ($(id)) $(id).value = '';
     });
 
-    if(paymentMethod==='Wallet')await loadWallet();
+    if (paymentMethod === 'Wallet') await loadWallet();
 
-    selected=null;
-
+    selected = null;
     go('orders');
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* WALLET */
 
-function walletCredentials(){
+function walletCredentials() {
+  let id = localStorage.getItem('ae_wallet_id');
+  let key = localStorage.getItem('ae_wallet_key');
 
-  let id=localStorage.getItem('ae_wallet_id');
-  let key=localStorage.getItem('ae_wallet_key');
-
-  if(!id||!key){
-
-    const bytes=new Uint8Array(24);
-    const keyBytes=new Uint8Array(32);
+  if (!id || !key) {
+    const bytes = new Uint8Array(24);
+    const keyBytes = new Uint8Array(32);
 
     crypto.getRandomValues(bytes);
     crypto.getRandomValues(keyBytes);
 
-    id='AE'+Array.from(bytes).map(x=>
-      x.toString(16).padStart(2,'0')
+    id = 'AE' + Array.from(bytes).map(x =>
+      x.toString(16).padStart(2, '0')
     ).join('').toUpperCase();
 
-    key=Array.from(keyBytes).map(x=>
-      x.toString(16).padStart(2,'0')
+    key = Array.from(keyBytes).map(x =>
+      x.toString(16).padStart(2, '0')
     ).join('');
 
-    localStorage.setItem('ae_wallet_id',id);
-    localStorage.setItem('ae_wallet_key',key);
+    localStorage.setItem('ae_wallet_id', id);
+    localStorage.setItem('ae_wallet_key', key);
   }
 
-  return {walletId:id,walletKey:key};
+  return { walletId: id, walletKey: key };
 }
 
-async function walletSetup(){
+async function walletSetup() {
+  const c = walletCredentials();
 
-  const c=walletCredentials();
-
-  const r=await fetch('/api/wallet',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(c)
+  const r = await fetch('/api/wallet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(c)
   });
 
-  const d=await r.json();
+  const d = await r.json();
 
-  if(!r.ok)throw Error(d.error||'Wallet setup failed');
+  if (!r.ok) throw Error(d.error || 'Wallet setup failed');
 
   return c;
 }
 
-async function walletFetch(url,options={}){
+async function walletFetch(url, options = {}) {
+  const c = walletCredentials();
 
-  const c=walletCredentials();
-
-  const headers={
-    'Content-Type':'application/json',
-    'x-wallet-key':c.walletKey,
-    ...(options.headers||{})
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-wallet-key': c.walletKey,
+    ...(options.headers || {})
   };
 
-  const r=await fetch(url,{...options,headers});
+  const r = await fetch(url, { ...options, headers });
+  const d = await r.json();
 
-  const d=await r.json();
-
-  if(!r.ok)throw Error(d.error||'Wallet request failed');
+  if (!r.ok) throw Error(d.error || 'Wallet request failed');
 
   return d;
 }
 
-async function loadWallet(){
+async function loadWallet() {
+  try {
+    const c = await walletSetup();
 
-  try{
+    const d = await walletFetch(
+      '/api/wallet/' + encodeURIComponent(c.walletId)
+    );
 
-    const c=await walletSetup();
-
-    const d=await walletFetch('/api/wallet/'+encodeURIComponent(c.walletId));
-
-    if($('walletId'))$('walletId').textContent=d.wallet_id;
-    if($('walletBalance'))$('walletBalance').textContent=money(d.balance);
-    if($('balance'))$('balance').textContent=Number(d.balance).toLocaleString('en-US');
+    if ($('walletId')) $('walletId').textContent = d.wallet_id;
+    if ($('walletBalance')) $('walletBalance').textContent = money(d.balance);
+    if ($('balance')) {
+      $('balance').textContent =
+        Number(d.balance).toLocaleString('en-US');
+    }
 
     await loadDepositHistory();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
-function setWalletMethod(el){
+function setWalletMethod(el) {
+  if (!el) return;
 
-  document.querySelectorAll('.wallet-pay').forEach(x=>
-    x.classList.remove('active')
-  );
+  document.querySelectorAll('.wallet-pay').forEach(x => {
+    x.classList.remove('active');
+  });
 
   el.classList.add('active');
-
-  walletMethod=el.dataset.method;
+  walletMethod = el.dataset.method;
 }
 
-async function submitDeposit(){
+async function submitDeposit() {
+  const amount = Number($('depositAmount')?.value);
+  const senderNumber = $('depositSender')?.value.trim() || '';
+  const trxId = $('depositTrxId')?.value.trim() || '';
 
-  const amount=Number($('depositAmount').value);
-  const senderNumber=$('depositSender').value.trim();
-  const trxId=$('depositTrxId').value.trim();
-
-  if(!Number.isInteger(amount)||amount<10||amount>50000){
+  if (!Number.isInteger(amount) || amount < 10 || amount > 50000) {
     return toast('১০ থেকে ৫০,০০০ টাকার মধ্যে Amount দিন।');
   }
 
-  if(!senderNumber||!trxId){
+  if (!senderNumber || !trxId) {
     return toast('সব তথ্য পূরণ করুন।');
   }
 
-  try{
+  try {
+    const c = await walletSetup();
 
-    const c=await walletSetup();
-
-    const d=await walletFetch('/api/wallet/deposit',{
-      method:'POST',
-      body:JSON.stringify({
+    const d = await walletFetch('/api/wallet/deposit', {
+      method: 'POST',
+      body: JSON.stringify({
         ...c,
         amount,
-        method:walletMethod,
+        method: walletMethod,
         senderNumber,
         trxId
       })
     });
 
-    toast('Deposit Request জমা হয়েছে: '+d.id);
+    toast('Deposit Request জমা হয়েছে: ' + d.id);
 
-    $('depositAmount').value='';
-    $('depositSender').value='';
-    $('depositTrxId').value='';
+    $('depositAmount').value = '';
+    $('depositSender').value = '';
+    $('depositTrxId').value = '';
 
     await loadDepositHistory();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
-async function loadDepositHistory(){
+async function loadDepositHistory() {
+  const c = walletCredentials();
 
-  const c=walletCredentials();
-
-  const list=await walletFetch(
-    '/api/wallet/'+encodeURIComponent(c.walletId)+'/deposits'
+  const list = await walletFetch(
+    '/api/wallet/' + encodeURIComponent(c.walletId) + '/deposits'
   );
 
-  if(!$('depositHistory'))return;
+  if (!$('depositHistory')) return;
 
-  $('depositHistory').innerHTML=list.length?list.map(d=>`
+  $('depositHistory').innerHTML = list.length ? list.map(d => `
     <div class="order-row">
       <b>${money(d.amount)} · ${esc(d.status)}</b><br>
       ${esc(d.method)}<br>
       <small>${new Date(d.created_at).toLocaleString()}</small><br>
       <small>Request: ${esc(d.id)}</small>
     </div>
-  `).join(''):'No deposit history.';
+  `).join('') : 'No deposit history.';
 }
 
 /* ADMIN LOGIN */
 
-async function adminLogin(){
+async function adminLogin() {
+  const password = $('adminPassword')?.value || '';
 
-  const password=$('adminPassword').value;
-
-  try{
-
-    const r=await fetch('/api/admin/login',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({password})
+  try {
+    const r = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
     });
 
-    const d=await r.json();
+    const d = await r.json();
 
-    if(!r.ok)throw Error(d.error||'Login failed');
+    if (!r.ok) throw Error(d.error || 'Login failed');
 
-    adminKey=password;
+    adminKey = password;
 
-    $('adminLogin').hidden=true;
-    $('adminArea').hidden=false;
+    if ($('adminLogin')) $('adminLogin').hidden = true;
+    if ($('adminArea')) $('adminArea').hidden = false;
 
     addCategoryAdminTab();
-
     loadAdmin('orders');
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
-function addCategoryAdminTab(){
+function addCategoryAdminTab() {
+  const tabs = document.querySelector('.admin-tabs');
 
-  const tabs=document.querySelector('.admin-tabs');
+  if (!tabs || tabs.querySelector('[data-admin-tab="categories"]')) return;
 
-  if(!tabs||tabs.querySelector('[data-admin-tab="categories"]'))return;
-
-  const button=document.createElement('button');
-
-  button.type='button';
-  button.dataset.adminTab='categories';
-  button.textContent='Categories';
-  button.onclick=()=>adminTab('categories',button);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.adminTab = 'categories';
+  button.textContent = 'Categories';
+  button.onclick = () => adminTab('categories', button);
 
   tabs.appendChild(button);
 }
 
-function adminTab(tab,el){
+function adminTab(tab, el) {
+  currentAdminTab = tab;
 
-  currentAdminTab=tab;
+  document.querySelectorAll('.admin-tabs button').forEach(b => {
+    b.classList.remove('active');
+  });
 
-  document.querySelectorAll('.admin-tabs button').forEach(b=>
-    b.classList.remove('active')
-  );
-
-  if(el)el.classList.add('active');
+  if (el) el.classList.add('active');
 
   loadAdmin(tab);
 }
 
-async function adminFetch(url,options={}){
-
-  const r=await fetch(url,{
+async function adminFetch(url, options = {}) {
+  const r = await fetch(url, {
     ...options,
-    headers:{
-      'Content-Type':'application/json',
-      'x-admin-password':adminKey,
-      ...(options.headers||{})
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-password': adminKey,
+      ...(options.headers || {})
     }
   });
 
-  const d=await r.json();
+  const d = await r.json();
 
-  if(!r.ok)throw Error(d.error||'Request failed');
+  if (!r.ok) throw Error(d.error || 'Request failed');
 
   return d;
 }
 
 /* ADMIN CONTENT */
 
-async function loadAdmin(tab){
+async function loadAdmin(tab) {
+  const box = $('adminContent');
+  if (!box) return;
 
-  const box=$('adminContent');
-  if(!box)return;
+  try {
+    if (tab === 'orders') {
+      const orders = await adminFetch('/api/admin/orders');
 
-  try{
-
-    if(tab==='orders'){
-
-      const orders=await adminFetch('/api/admin/orders');
-
-      box.innerHTML=orders.length?orders.map(o=>`
+      box.innerHTML = orders.length ? orders.map(o => `
         <div class="order-row">
           <b>${esc(o.id)} · ${esc(o.product)}</b>
           ${esc(o.game)} | ${money(o.price)}<br>
           Player ID: ${esc(o.player_id)}<br>
-          ${esc(o.payment_method)} · ${esc(o.sender_number||'')}
-          · TrxID: ${esc(o.trx_id||'')}<br>
+          ${esc(o.payment_method)} · ${esc(o.sender_number || '')}
+          · TrxID: ${esc(o.trx_id || '')}<br>
 
           <select onchange="updateOrder('${esc(o.id)}',this.value)">
-            ${['Pending','Processing','Completed','Cancelled'].map(s=>
-              `<option ${o.status===s?'selected':''}>${s}</option>`
+            ${['Pending', 'Processing', 'Completed', 'Cancelled'].map(s =>
+              `<option ${o.status === s ? 'selected' : ''}>${s}</option>`
             ).join('')}
           </select>
         </div>
-      `).join(''):'No orders yet.';
+      `).join('') : 'No orders yet.';
 
-    }else if(tab==='deposits'){
+    } else if (tab === 'deposits') {
+      const deposits = await adminFetch('/api/admin/deposits');
 
-      const deposits=await adminFetch('/api/admin/deposits');
-
-      box.innerHTML=deposits.length?deposits.map(d=>`
+      box.innerHTML = deposits.length ? deposits.map(d => `
         <div class="order-row">
           <b>${money(d.amount)} · ${esc(d.status)}</b><br>
           Request: ${esc(d.id)}<br>
@@ -768,90 +817,80 @@ async function loadAdmin(tab){
           Sender: ${esc(d.sender_number)}<br>
           TrxID: ${esc(d.trx_id)}<br>
 
-          ${d.status==='Pending'?`
+          ${d.status === 'Pending' ? `
             <button onclick="reviewDeposit('${esc(d.id)}','Approved')">Approve</button>
             <button onclick="reviewDeposit('${esc(d.id)}','Rejected')">Reject</button>
-          `:'Already reviewed'}
+          ` : 'Already reviewed'}
         </div>
-      `).join(''):'No deposit requests yet.';
+      `).join('') : 'No deposit requests yet.';
 
-    }else if(tab==='settings'){
-
+    } else if (tab === 'settings') {
       await loadWebsiteSettings();
 
-    }else if(tab==='categories'){
-
+    } else if (tab === 'categories') {
       await loadAdminCategories();
 
-    }else if(tab==='products'){
-
+    } else if (tab === 'products') {
       await loadAdminProducts();
     }
 
-  }catch(e){
-
-    box.textContent=e.message;
+  } catch (e) {
+    box.textContent = e.message;
     toast(e.message);
   }
 }
 
 /* CATEGORY MANAGEMENT */
 
-async function loadAdminCategories(){
+async function loadAdminCategories() {
+  const box = $('adminContent');
+  const list = await adminFetch('/api/admin/categories');
 
-  const box=$('adminContent');
-
-  const list=await adminFetch('/api/admin/categories');
-
-  categories=list.filter(c=>
-    c.is_custom===true||
-    c.is_custom===1||
-    c.is_custom==='true'
+  categories = list.filter(c =>
+    c.is_custom === true ||
+    c.is_custom === 1 ||
+    c.is_custom === 'true'
   );
 
-  box.innerHTML=`
+  box.innerHTML = `
     <h3>Category Management</h3>
 
     <p class="muted">
       নতুন Category তৈরি করলে সেটি Home Page-এর Explore অংশে দেখা যাবে।
-      Category-তে ক্লিক করলে তার Package দেখা যাবে।
     </p>
 
     <form class="admin-form" onsubmit="saveCategory(event)">
-
       <h3>Add New Category</h3>
 
-      <input name="name" placeholder="Category name" required maxlength="80">
+      <input name="name" placeholder="Category name"
+        required maxlength="80">
 
-      <input name="game" placeholder="Game name" value="Free Fire" required maxlength="80">
+      <input name="game" placeholder="Game name"
+        value="Free Fire" required maxlength="80">
 
       <input name="image" placeholder="Category Image URL (optional)">
 
-      <input name="description" placeholder="Description (optional)" maxlength="1000">
+      <input name="description" placeholder="Description (optional)"
+        maxlength="1000">
 
-      <button class="primary">Add Category</button>
-
+      <button class="primary" type="submit">Add Category</button>
     </form>
 
     <h3>My Custom Categories (${categories.length})</h3>
 
-    ${categories.length?categories.map(c=>`
+    ${categories.length ? categories.map(c => `
       <div class="order-row">
-
-        ${c.image?`
+        ${c.image ? `
           <img src="${esc(c.image)}" alt=""
             style="width:60px;height:60px;object-fit:contain">
-        `:''}
+        ` : ''}
 
         <b>${esc(c.name)}</b> · ${esc(c.game)}
-
-        <p>${esc(c.description||'')}</p>
+        <p>${esc(c.description || '')}</p>
 
         <p>
           Packages:
-          ${products.filter(p=>
-            p.category===c.name&&p.game===c.game
-          ).length}
+          ${getCategoryProducts(c).length}
         </p>
 
         <button type="button"
@@ -870,53 +909,48 @@ async function loadAdminCategories(){
         </button>
 
         <div id="category-package-form-${esc(c.id)}"></div>
-
       </div>
-    `).join(''):'এখনো কোনো Custom Category তৈরি করা হয়নি।'}
+    `).join('') : 'এখনো কোনো Custom Category তৈরি করা হয়নি।'}
   `;
 }
 
 /* CATEGORY-SPECIFIC PACKAGE FORM */
 
-function showCategoryPackageForm(id){
+function showCategoryPackageForm(id) {
+  const c = categories.find(x => String(x.id) === String(id));
+  if (!c) return;
 
-  const c=categories.find(x=>String(x.id)===String(id));
+  const holder = $('category-package-form-' + id);
+  if (!holder) return;
 
-  if(!c)return;
-
-  const holder=$('category-package-form-'+id);
-
-  if(!holder)return;
-
-  if(holder.innerHTML.trim()){
-    holder.innerHTML='';
+  if (holder.innerHTML.trim()) {
+    holder.innerHTML = '';
     return;
   }
 
-  holder.innerHTML=`
+  holder.innerHTML = `
     <form class="admin-form"
       onsubmit="saveCategoryPackage(event,'${esc(c.id)}')">
 
       <h3>${esc(c.name)} - Add Package</h3>
 
       <input name="id" placeholder="Unique Package ID" required>
-
       <input name="name" placeholder="Package Name" required>
 
-      <input name="price" type="number" min="1" placeholder="Price BDT" required>
+      <input name="price" type="number" min="1"
+        placeholder="Price BDT" required>
 
       <input name="image" placeholder="Package Image URL (optional)">
 
-      <textarea name="description" placeholder="Package Description"></textarea>
+      <textarea name="description"
+        placeholder="Package Description"></textarea>
 
       <label>
-        <input name="popular" type="checkbox">
-        Popular
+        <input name="popular" type="checkbox"> Popular
       </label>
 
       <label>
-        <input name="active" type="checkbox" checked>
-        Active
+        <input name="active" type="checkbox" checked> Active
       </label>
 
       <button class="primary" type="submit">Save Package</button>
@@ -925,287 +959,238 @@ function showCategoryPackageForm(id){
         onclick="document.getElementById('category-package-form-${esc(c.id)}').innerHTML=''">
         Cancel
       </button>
-
     </form>
   `;
 }
 
 /* SAVE PACKAGE INTO SELECTED CATEGORY */
 
-async function saveCategoryPackage(e,categoryId){
-
+async function saveCategoryPackage(e, categoryId) {
   e.preventDefault();
 
-  const c=categories.find(x=>String(x.id)===String(categoryId));
+  const c = categories.find(x => String(x.id) === String(categoryId));
+  if (!c) return toast('Category পাওয়া যায়নি।');
 
-  if(!c)return toast('Category পাওয়া যায়নি।');
+  const f = new FormData(e.target);
+  const p = Object.fromEntries(f.entries());
 
-  const f=new FormData(e.target);
+  p.game = c.game;
+  p.category = c.name;
+  p.price = Number(p.price);
+  p.popular = f.has('popular');
+  p.active = f.has('active');
 
-  const p=Object.fromEntries(f.entries());
-
-  p.game=c.game;
-  p.category=c.name;
-  p.price=Number(p.price);
-  p.popular=f.has('popular');
-  p.active=f.has('active');
-
-  try{
-
-    await adminFetch('/api/admin/products',{
-      method:'POST',
-      body:JSON.stringify(p)
+  try {
+    await adminFetch('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify(p)
     });
 
-    toast(c.name+' Category-তে Package যোগ হয়েছে।');
+    toast(c.name + ' Category-তে Package যোগ হয়েছে।');
 
     await loadProducts();
-
     await loadAdminCategories();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* CREATE CATEGORY */
 
-async function saveCategory(e){
-
+async function saveCategory(e) {
   e.preventDefault();
 
-  const f=new FormData(e.target);
+  const f = new FormData(e.target);
+  const data = Object.fromEntries(f.entries());
 
-  const data=Object.fromEntries(f.entries());
-
-  try{
-
-    await adminFetch('/api/admin/categories',{
-      method:'POST',
-      body:JSON.stringify(data)
+  try {
+    await adminFetch('/api/admin/categories', {
+      method: 'POST',
+      body: JSON.stringify(data)
     });
 
     toast('Category তৈরি হয়েছে।');
 
     await loadProducts();
-
     await loadAdminCategories();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* EDIT CATEGORY */
 
-async function editCategory(id){
+async function editCategory(id) {
+  const category = categories.find(c => String(c.id) === String(id));
+  if (!category) return;
 
-  const category=categories.find(c=>String(c.id)===String(id));
+  const name = prompt('Category name:', category.name);
+  if (name === null) return;
 
-  if(!category)return;
+  const game = prompt('Game name:', category.game);
+  if (game === null) return;
 
-  const name=prompt('Category name:',category.name);
-  if(name===null)return;
+  const image = prompt('Image URL:', category.image || '');
+  if (image === null) return;
 
-  const game=prompt('Game name:',category.game);
-  if(game===null)return;
+  const description = prompt('Description:', category.description || '');
+  if (description === null) return;
 
-  const image=prompt('Image URL:',category.image||'');
-  if(image===null)return;
-
-  const description=prompt('Description:',category.description||'');
-  if(description===null)return;
-
-  try{
-
-    await adminFetch('/api/admin/categories/'+encodeURIComponent(id),{
-      method:'PATCH',
-      body:JSON.stringify({name,game,image,description})
+  try {
+    await adminFetch('/api/admin/categories/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ name, game, image, description })
     });
 
     toast('Category updated');
 
     await loadProducts();
-
     await loadAdminCategories();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* DELETE CATEGORY */
 
-async function deleteCategory(id){
+async function deleteCategory(id) {
+  if (!confirm('এই Category মুছে ফেলবেন?')) return;
 
-  if(!confirm('এই Category মুছে ফেলবেন? এতে কোনো Package থাকলে মুছতে পারবে না।')){
-    return;
-  }
-
-  try{
-
-    await adminFetch('/api/admin/categories/'+encodeURIComponent(id),{
-      method:'DELETE'
+  try {
+    await adminFetch('/api/admin/categories/' + encodeURIComponent(id), {
+      method: 'DELETE'
     });
 
     toast('Category deleted');
 
     await loadProducts();
-
     await loadAdminCategories();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* ADMIN PACKAGE MANAGEMENT */
 
-async function loadAdminProducts(){
+async function loadAdminProducts() {
+  const box = $('adminContent');
 
-  const box=$('adminContent');
-
-  const [ps,categoryList]=await Promise.all([
+  const [ps, categoryList] = await Promise.all([
     adminFetch('/api/admin/products'),
     adminFetch('/api/admin/categories')
   ]);
 
-  categories=categoryList.filter(c=>
-    c.is_custom===true||
-    c.is_custom===1||
-    c.is_custom==='true'
+  categories = categoryList.filter(c =>
+    c.is_custom === true ||
+    c.is_custom === 1 ||
+    c.is_custom === 'true'
   );
 
-  window.adminProductList=ps;
+  window.adminProductList = ps;
 
-  box.innerHTML=`
-
+  box.innerHTML = `
     <h3>Package Management</h3>
 
     <div class="admin-product-list">
-
-      ${ps.map(p=>`
+      ${ps.map(p => `
         <div class="admin-product">
-
-          ${p.image?`
+          ${p.image ? `
             <img src="${esc(p.image)}" alt=""
               style="width:55px;height:55px;object-fit:contain">
-          `:''}
+          ` : ''}
 
           <b>${esc(p.name)} — ${money(p.price)}</b>
-
-          <p>${esc(p.game)} · ${esc(p.category||'')} · ${esc(p.id)}</p>
-
-          <p>${esc(p.description||'')}</p>
+          <p>${esc(p.game)} · ${esc(p.category || '')} · ${esc(p.id)}</p>
+          <p>${esc(p.description || '')}</p>
 
           <p>
-            ${p.active===false?'Inactive':'Active'}
-            ${p.popular?'· Popular':''}
+            ${p.active === false ? 'Inactive' : 'Active'}
+            ${p.popular ? '· Popular' : ''}
           </p>
 
           <button onclick="editProduct('${esc(p.id)}')">Edit</button>
-
           <button onclick="deleteProduct('${esc(p.id)}')">Delete</button>
-
         </div>
       `).join('')}
-
     </div>
 
     <form class="admin-form" onsubmit="saveProduct(event)">
-
       <h3>Add / Update Package</h3>
 
       <input name="id" placeholder="Unique ID" required>
-
-      <input name="game" placeholder="Game name" value="Free Fire" required>
-
+      <input name="game" placeholder="Game name"
+        value="Free Fire" required>
       <input name="name" placeholder="Package name" required>
-
-      <input name="price" type="number" min="1" placeholder="Price BDT" required>
+      <input name="price" type="number" min="1"
+        placeholder="Price BDT" required>
 
       <label>Category</label>
 
       <select name="category" required>
-
-        ${categories.map(c=>`
+        ${categories.map(c => `
           <option value="${esc(c.name)}">
             ${esc(c.name)} (${esc(c.game)})
           </option>
         `).join('')}
 
-        ${Object.values(categoryMap).map(c=>`
+        ${Object.values(categoryMap).map(c => `
           <option value="${esc(c.name)}">${esc(c.name)}</option>
         `).join('')}
-
-        <option value="Diamonds">Diamonds (Old)</option>
-        <option value="Membership">Membership</option>
-        <option value="UC">UC</option>
-        <option value="Gold">Gold</option>
-        <option value="Top-Up">Other / Top-Up</option>
-
       </select>
 
       <input name="image" placeholder="Package Image URL (optional)">
+      <textarea name="description"
+        placeholder="Package description"></textarea>
 
-      <textarea name="description" placeholder="Package description"></textarea>
+      <label><input name="popular" type="checkbox"> Popular</label>
+      <label><input name="active" type="checkbox" checked> Active</label>
 
-      <label>
-        <input name="popular" type="checkbox">
-        Popular
-      </label>
-
-      <label>
-        <input name="active" type="checkbox" checked>
-        Active
-      </label>
-
-      <button class="primary">Save Package</button>
-
+      <button class="primary" type="submit">Save Package</button>
     </form>
   `;
 }
 
 /* EDIT PACKAGE */
 
-async function editProduct(id){
-
-  const p=(window.adminProductList||[]).find(x=>
-    String(x.id)===String(id)
+async function editProduct(id) {
+  const p = (window.adminProductList || []).find(x =>
+    String(x.id) === String(id)
   );
 
-  if(!p)return;
+  if (!p) return;
 
-  const name=prompt('Package name:',p.name);
-  if(name===null)return;
+  const name = prompt('Package name:', p.name);
+  if (name === null) return;
 
-  const price=prompt('Price:',p.price);
-  if(price===null)return;
+  const price = prompt('Price:', p.price);
+  if (price === null) return;
 
-  const game=prompt('Game:',p.game);
-  if(game===null)return;
+  const game = prompt('Game:', p.game);
+  if (game === null) return;
 
-  const category=prompt('Category:',p.category);
-  if(category===null)return;
+  const category = prompt('Category:', p.category);
+  if (category === null) return;
 
-  const image=prompt('Image URL:',p.image||'');
-  if(image===null)return;
+  const image = prompt('Image URL:', p.image || '');
+  if (image === null) return;
 
-  const description=prompt('Description:',p.description||'');
-  if(description===null)return;
+  const description = prompt('Description:', p.description || '');
+  if (description === null) return;
 
-  const popular=confirm('এই Package Popular হিসেবে দেখাবেন?');
+  const popular = confirm('এই Package Popular হিসেবে দেখাবেন?');
+  const active = confirm('এই Package Active রাখবেন?');
 
-  const active=confirm('এই Package Active রাখবেন?');
-
-  try{
-
-    await adminFetch('/api/admin/products',{
-      method:'POST',
-      body:JSON.stringify({
-        id:p.id,
+  try {
+    await adminFetch('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: p.id,
         name,
-        price:Number(price),
+        price: Number(price),
         game,
         category,
         image,
@@ -1218,28 +1203,23 @@ async function editProduct(id){
     toast('Package updated');
 
     await loadProducts();
-
     await loadAdminProducts();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* WEBSITE SETTINGS */
 
-async function loadWebsiteSettings(){
+async function loadWebsiteSettings() {
+  const box = $('adminContent');
 
-  const box=$('adminContent');
+  try {
+    siteSettings = await adminFetch('/api/admin/site-settings');
 
-  try{
-
-    siteSettings=await adminFetch('/api/admin/site-settings');
-
-    box.innerHTML=`
-
+    box.innerHTML = `
       <div class="website-settings">
-
         <h3>Website Settings</h3>
 
         <p class="muted">
@@ -1267,10 +1247,13 @@ async function loadWebsiteSettings(){
 
           <div class="setting-image">
             <h4>Website Logo</h4>
-            <img id="logoPreview" class="setting-preview" alt="Logo Preview" hidden>
+            <img id="logoPreview" class="setting-preview"
+              alt="Logo Preview" hidden>
+
             <input id="logoUpload" type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
               onchange="previewSettingImage('logoUpload','logoPreview','logoData')">
+
             <button type="button"
               onclick="clearSettingImage('logoData','logoPreview','logoUpload')">
               Remove Logo
@@ -1279,10 +1262,13 @@ async function loadWebsiteSettings(){
 
           <div class="setting-image">
             <h4>Homepage Banner</h4>
-            <img id="bannerPreview" class="setting-preview" alt="Banner Preview" hidden>
+            <img id="bannerPreview" class="setting-preview"
+              alt="Banner Preview" hidden>
+
             <input id="bannerUpload" type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
               onchange="previewSettingImage('bannerUpload','bannerPreview','bannerData')">
+
             <button type="button"
               onclick="clearSettingImage('bannerData','bannerPreview','bannerUpload')">
               Remove Banner
@@ -1291,10 +1277,13 @@ async function loadWebsiteSettings(){
 
           <div class="setting-image">
             <h4>Background Image</h4>
-            <img id="backgroundPreview" class="setting-preview" alt="Background Preview" hidden>
+            <img id="backgroundPreview" class="setting-preview"
+              alt="Background Preview" hidden>
+
             <input id="backgroundUpload" type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
               onchange="previewSettingImage('backgroundUpload','backgroundPreview','backgroundData')">
+
             <button type="button"
               onclick="clearSettingImage('backgroundData','backgroundPreview','backgroundUpload')">
               Remove Background
@@ -1306,326 +1295,269 @@ async function loadWebsiteSettings(){
           <button type="submit" class="primary">
             Save Website Settings
           </button>
-
         </form>
-
       </div>
     `;
 
-    $('settingSiteName').value=siteSettings.siteName||'';
-    $('settingContact').value=siteSettings.contactNumber||'';
-    $('settingWhatsapp').value=siteSettings.whatsapp||'';
-    $('settingTelegram').value=siteSettings.telegram||'';
-    $('settingNotice').value=siteSettings.notice||'';
+    $('settingSiteName').value = siteSettings.siteName || '';
+    $('settingContact').value = siteSettings.contactNumber || '';
+    $('settingWhatsapp').value = siteSettings.whatsapp || '';
+    $('settingTelegram').value = siteSettings.telegram || '';
+    $('settingNotice').value = siteSettings.notice || '';
 
-    showSettingPreview('logoPreview',siteSettings.logoData);
-    showSettingPreview('bannerPreview',siteSettings.bannerData);
-    showSettingPreview('backgroundPreview',siteSettings.backgroundData);
+    showSettingPreview('logoPreview', siteSettings.logoData);
+    showSettingPreview('bannerPreview', siteSettings.bannerData);
+    showSettingPreview('backgroundPreview', siteSettings.backgroundData);
 
-  }catch(e){
-
-    box.innerHTML='Settings load failed: '+esc(e.message);
-
+  } catch (e) {
+    box.innerHTML = 'Settings load failed: ' + esc(e.message);
     toast(e.message);
   }
 }
 
-function showSettingPreview(id,data){
+function showSettingPreview(id, data) {
+  const img = $(id);
+  if (!img) return;
 
-  const img=$(id);
-
-  if(!img)return;
-
-  if(data){
-    img.src=data;
-    img.hidden=false;
-  }else{
+  if (data) {
+    img.src = data;
+    img.hidden = false;
+  } else {
     img.removeAttribute('src');
-    img.hidden=true;
+    img.hidden = true;
   }
 }
 
-function previewSettingImage(inputId,previewId,key){
+function previewSettingImage(inputId, previewId, key) {
+  const input = $(inputId);
+  const file = input?.files?.[0];
 
-  const input=$(inputId);
+  if (!file) return;
 
-  const file=input.files&&input.files[0];
-
-  if(!file)return;
-
-  const allowed=[
+  const allowed = [
     'image/png',
     'image/jpeg',
     'image/webp',
     'image/gif'
   ];
 
-  if(!allowed.includes(file.type)){
-
+  if (!allowed.includes(file.type)) {
     toast('শুধু JPG, PNG, WEBP অথবা GIF ছবি দিন।');
-
-    input.value='';
-
+    input.value = '';
     return;
   }
 
-  if(file.size>700*1024){
-
+  if (file.size > 700 * 1024) {
     toast('ছবির সাইজ ৭০০ KB-এর বেশি হতে পারবে না।');
-
-    input.value='';
-
+    input.value = '';
     return;
   }
 
-  const reader=new FileReader();
+  const reader = new FileReader();
 
-  reader.onload=()=>{
-
-    siteSettings[key]=reader.result;
-
-    showSettingPreview(previewId,reader.result);
-
+  reader.onload = () => {
+    siteSettings[key] = reader.result;
+    showSettingPreview(previewId, reader.result);
     toast('ছবি নির্বাচন করা হয়েছে। Save Settings চাপতে হবে।');
   };
 
-  reader.onerror=()=>toast('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
-
+  reader.onerror = () => toast('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
   reader.readAsDataURL(file);
 }
 
-function clearSettingImage(key,previewId,inputId){
+function clearSettingImage(key, previewId, inputId) {
+  siteSettings[key] = '';
 
-  siteSettings[key]='';
+  const input = $(inputId);
+  if (input) input.value = '';
 
-  const input=$(inputId);
-
-  if(input)input.value='';
-
-  showSettingPreview(previewId,'');
-
+  showSettingPreview(previewId, '');
   toast('ছবি Remove করা হয়েছে। Save Settings চাপতে হবে।');
 }
 
-async function saveWebsiteSettings(e){
-
+async function saveWebsiteSettings(e) {
   e.preventDefault();
 
-  const settings={
-
-    siteName:$('settingSiteName').value.trim(),
-
-    contactNumber:$('settingContact').value.trim(),
-
-    whatsapp:$('settingWhatsapp').value.trim(),
-
-    telegram:$('settingTelegram').value.trim(),
-
-    notice:$('settingNotice').value.trim(),
-
-    logoData:siteSettings.logoData||'',
-
-    bannerData:siteSettings.bannerData||'',
-
-    backgroundData:siteSettings.backgroundData||''
+  const settings = {
+    siteName: $('settingSiteName').value.trim(),
+    contactNumber: $('settingContact').value.trim(),
+    whatsapp: $('settingWhatsapp').value.trim(),
+    telegram: $('settingTelegram').value.trim(),
+    notice: $('settingNotice').value.trim(),
+    logoData: siteSettings.logoData || '',
+    bannerData: siteSettings.bannerData || '',
+    backgroundData: siteSettings.backgroundData || ''
   };
 
-  try{
-
-    const d=await adminFetch('/api/admin/site-settings',{
-      method:'PUT',
-      body:JSON.stringify(settings)
+  try {
+    const d = await adminFetch('/api/admin/site-settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings)
     });
 
-    siteSettings=d.settings||settings;
+    siteSettings = d.settings || settings;
 
     toast('Website Settings সফলভাবে Save হয়েছে।');
 
     await loadWebsiteSettings();
-
     await applyWebsiteSettings();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* APPLY PUBLIC SETTINGS */
 
-async function applyWebsiteSettings(){
+async function applyWebsiteSettings() {
+  try {
+    const r = await fetch('/api/site-settings');
+    if (!r.ok) throw Error();
 
-  try{
+    const s = await r.json();
 
-    const r=await fetch('/api/site-settings');
+    if (s.siteName) {
+      document.title = s.siteName + ' | Gaming Store';
 
-    if(!r.ok)throw Error();
+      const brand = document.querySelector('.brand');
+      const name = brand?.querySelector('span:last-child');
 
-    const s=await r.json();
-
-    if(s.siteName){
-
-      document.title=s.siteName+' | Gaming Store';
-
-      const brand=document.querySelector('.brand');
-
-      if(brand){
-
-        const name=brand.querySelector('span:last-child');
-
-        if(name){
-          name.innerHTML=`${esc(s.siteName)}<small>GAMING STORE</small>`;
-        }
+      if (name) {
+        name.innerHTML =
+          `${esc(s.siteName)}<small>GAMING STORE</small>`;
       }
     }
 
-    if(s.logoData){
+    if (s.logoData) {
+      const brandmark = document.querySelector('.brandmark');
 
-      const brandmark=document.querySelector('.brandmark');
-
-      if(brandmark){
-
-        brandmark.innerHTML=
-          `<img src="${esc(s.logoData)}" alt="Logo" style="width:100%;height:100%;object-fit:contain">`;
+      if (brandmark) {
+        brandmark.innerHTML =
+          `<img src="${esc(s.logoData)}" alt="Logo"
+            style="width:100%;height:100%;object-fit:contain">`;
       }
     }
 
-    if(s.backgroundData){
-
-      document.body.style.backgroundImage=
+    if (s.backgroundData) {
+      document.body.style.backgroundImage =
         `linear-gradient(rgba(8,11,32,.88),rgba(8,11,32,.94)),url("${s.backgroundData}")`;
 
-      document.body.style.backgroundSize='cover';
-      document.body.style.backgroundPosition='center';
-      document.body.style.backgroundAttachment='fixed';
-
-    }else{
-
-      document.body.style.backgroundImage='';
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundPosition = 'center';
+      document.body.style.backgroundAttachment = 'fixed';
+    } else {
+      document.body.style.backgroundImage = '';
     }
 
-    const banner=$('websiteBanner');
+    const banner = $('websiteBanner');
 
-    if(banner){
-
-      if(s.bannerData){
-        banner.src=s.bannerData;
-        banner.hidden=false;
-      }else{
-        banner.hidden=true;
+    if (banner) {
+      if (s.bannerData) {
+        banner.src = s.bannerData;
+        banner.hidden = false;
+      } else {
+        banner.hidden = true;
       }
     }
 
-    const notice=$('websiteNotice');
+    const notice = $('websiteNotice');
 
-    if(notice){
-      notice.textContent=s.notice||'';
-      notice.hidden=!s.notice;
+    if (notice) {
+      notice.textContent = s.notice || '';
+      notice.hidden = !s.notice;
     }
 
-    const whatsapp=$('whatsappLink');
-    const telegram=$('telegramLink');
+    const whatsapp = $('whatsappLink');
+    const telegram = $('telegramLink');
 
-    if(whatsapp&&s.whatsapp)whatsapp.href=s.whatsapp;
-    if(telegram&&s.telegram)telegram.href=s.telegram;
+    if (whatsapp && s.whatsapp) whatsapp.href = s.whatsapp;
+    if (telegram && s.telegram) telegram.href = s.telegram;
 
-  }catch(e){
-
-    console.log('Website settings could not be applied:',e);
+  } catch (e) {
+    console.log('Website settings could not be applied:', e);
   }
 }
 
 /* ADMIN ACTIONS */
 
-async function reviewDeposit(id,status){
+async function reviewDeposit(id, status) {
+  if (!confirm(status === 'Approved'
+    ? 'পেমেন্ট যাচাই করেছেন? Approve করলে Wallet-এ টাকা যোগ হবে।'
+    : 'এই Deposit Request Reject করবেন?'
+  )) return;
 
-  if(!confirm(status==='Approved'
-    ?'পেমেন্ট যাচাই করেছেন? Approve করলে Wallet-এ টাকা যোগ হবে।'
-    :'এই Deposit Request Reject করবেন?'
-  ))return;
-
-  try{
-
-    await adminFetch('/api/admin/deposits/'+encodeURIComponent(id),{
-      method:'PATCH',
-      body:JSON.stringify({status})
+  try {
+    await adminFetch('/api/admin/deposits/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
     });
 
-    toast(status==='Approved'?'Deposit Approved':'Deposit Rejected');
-
+    toast(status === 'Approved' ? 'Deposit Approved' : 'Deposit Rejected');
     loadAdmin('deposits');
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
-async function updateOrder(id,status){
-
-  try{
-
-    await adminFetch('/api/admin/orders/'+encodeURIComponent(id),{
-      method:'PATCH',
-      body:JSON.stringify({status})
+async function updateOrder(id, status) {
+  try {
+    await adminFetch('/api/admin/orders/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
     });
 
     toast('Order updated');
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* SAVE PACKAGE */
 
-async function saveProduct(e){
-
+async function saveProduct(e) {
   e.preventDefault();
 
-  const f=new FormData(e.target);
+  const f = new FormData(e.target);
+  const p = Object.fromEntries(f.entries());
 
-  const p=Object.fromEntries(f.entries());
+  p.price = Number(p.price);
+  p.popular = f.has('popular');
+  p.active = f.has('active');
 
-  p.price=Number(p.price);
-  p.popular=f.has('popular');
-  p.active=f.has('active');
-
-  try{
-
-    await adminFetch('/api/admin/products',{
-      method:'POST',
-      body:JSON.stringify(p)
+  try {
+    await adminFetch('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify(p)
     });
 
     toast('Package saved');
 
     await loadProducts();
-
     await loadAdminProducts();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
 
 /* DELETE PACKAGE */
 
-async function deleteProduct(id){
+async function deleteProduct(id) {
+  if (!confirm('এই প্যাকেজটি মুছে ফেলবেন?')) return;
 
-  if(!confirm('এই প্যাকেজটি মুছে ফেলবেন?'))return;
-
-  try{
-
-    await adminFetch('/api/admin/products/'+encodeURIComponent(id),{
-      method:'DELETE'
+  try {
+    await adminFetch('/api/admin/products/' + encodeURIComponent(id), {
+      method: 'DELETE'
     });
 
     toast('Deleted');
 
     await loadProducts();
-
     await loadAdminProducts();
 
-  }catch(e){
+  } catch (e) {
     toast(e.message);
   }
 }
@@ -1635,20 +1567,17 @@ async function deleteProduct(id){
 ensureWalletPaymentUI();
 
 fetch('/api/config')
-  .then(r=>r.json())
-  .then(c=>{
-
-    if(c.telegram&&$('telegramLink')){
-      $('telegramLink').href=c.telegram;
+  .then(r => r.json())
+  .then(c => {
+    if (c.telegram && $('telegramLink')) {
+      $('telegramLink').href = c.telegram;
     }
 
-    if(c.whatsapp&&$('whatsappLink')){
-      $('whatsappLink').href=c.whatsapp;
+    if (c.whatsapp && $('whatsappLink')) {
+      $('whatsappLink').href = c.whatsapp;
     }
-
   })
-  .catch(()=>{});
+  .catch(() => {});
 
 loadProducts();
-
 applyWebsiteSettings();
