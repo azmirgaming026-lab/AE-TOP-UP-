@@ -186,6 +186,10 @@ async function init() {
       UNIQUE(game,name)
     );
 
+    ALTER TABLE categories ADD COLUMN IF NOT EXISTS image TEXT DEFAULT '';
+    ALTER TABLE categories ADD COLUMN IF NOT EXISTS description TEXT DEFAULT '';
+    ALTER TABLE categories ADD COLUMN IF NOT EXISTS is_custom BOOLEAN NOT NULL DEFAULT false;
+
     CREATE TABLE IF NOT EXISTS orders (
       id TEXT PRIMARY KEY,
       game TEXT,
@@ -270,23 +274,14 @@ async function init() {
     );
   }
 
-  /* Existing product categories are migrated automatically. */
-  const oldCategories = await pool.query(`
-    SELECT DISTINCT game,category
-    FROM products
-    WHERE category IS NOT NULL AND category <> ''
-  `);
+  /*
+    IMPORTANT:
+    পুরোনো Product Category থেকে আর স্বয়ংক্রিয়ভাবে
+    বড় Category তৈরি করা হবে না।
 
-  for (const c of oldCategories.rows) {
-    const id = slug(c.game) + '-' + slug(c.category);
-
-    await pool.query(
-      `INSERT INTO categories(id,name,game)
-       VALUES($1,$2,$3)
-       ON CONFLICT(game,name) DO NOTHING`,
-      [id,c.category,c.game]
-    );
-  }
+    আগে থেকে থাকা categories ডেটাবেসে থাকবে।
+    নতুন Admin Category-র is_custom=true হবে।
+  */
 
   console.log('Database initialized');
 }
@@ -469,12 +464,13 @@ app.get('/api/config',async(req,res) => {
 });
 
 /* PUBLIC CATEGORIES */
+/* শুধু Admin থেকে তৈরি করা Category দেখাবে */
 app.get('/api/categories',async(req,res) => {
   try {
     const r = await pool.query(
-      `SELECT id,name,game,active,sort_order
+      `SELECT id,name,game,active,sort_order,image,description
        FROM categories
-       WHERE active=true
+       WHERE active=true AND is_custom=true
        ORDER BY sort_order ASC,name ASC`
     );
     res.json(r.rows);
@@ -504,8 +500,11 @@ app.get('/api/admin/categories',admin,async(req,res) => {
 /* CREATE CATEGORY */
 app.post('/api/admin/categories',admin,async(req,res) => {
   const body = req.body || {};
+
   const name = String(body.name || '').trim();
   const game = String(body.game || 'Free Fire').trim();
+  const image = String(body.image || '').trim();
+  const description = String(body.description || '').trim();
   const sortOrder = Number(body.sortOrder || 0);
 
   if (!validText(name,80) || !validText(game,80)) {
@@ -514,8 +513,12 @@ app.post('/api/admin/categories',admin,async(req,res) => {
     });
   }
 
-  if (!Number.isInteger(sortOrder)) {
-    return res.status(400).json({error:'Sort order সঠিক নয়।'});
+  if (!Number.isInteger(sortOrder) ||
+      description.length > 1000 ||
+      !validImage(image)) {
+    return res.status(400).json({
+      error:'Category Image, Description অথবা Sort Order সঠিক নয়।'
+    });
   }
 
   const id = String(body.id || (slug(game)+'-'+slug(name)));
@@ -526,10 +529,15 @@ app.post('/api/admin/categories',admin,async(req,res) => {
 
   try {
     const r = await pool.query(
-      `INSERT INTO categories(id,name,game,active,sort_order)
-       VALUES($1,$2,$3,$4,$5)
-       RETURNING *`,
-      [id,name,game,body.active !== false,sortOrder]
+      `INSERT INTO categories(
+        id,name,game,active,sort_order,image,description,is_custom
+      )
+      VALUES($1,$2,$3,$4,$5,$6,$7,true)
+      RETURNING *`,
+      [
+        id,name,game,body.active !== false,
+        sortOrder,image,description
+      ]
     );
 
     res.status(201).json(r.rows[0]);
@@ -550,11 +558,15 @@ app.patch('/api/admin/categories/:id',admin,async(req,res) => {
 
   const name = String(body.name || '').trim();
   const game = String(body.game || 'Free Fire').trim();
+  const image = String(body.image || '').trim();
+  const description = String(body.description || '').trim();
   const active = body.active !== false;
   const sortOrder = Number(body.sortOrder || 0);
 
   if (!validText(name,80) || !validText(game,80) ||
-      !Number.isInteger(sortOrder)) {
+      !Number.isInteger(sortOrder) ||
+      description.length > 1000 ||
+      !validImage(image)) {
     return res.status(400).json({
       error:'Category তথ্য সঠিকভাবে দিন।'
     });
@@ -586,9 +598,13 @@ app.patch('/api/admin/categories/:id',admin,async(req,res) => {
 
     const updated = await client.query(
       `UPDATE categories
-       SET name=$1,game=$2,active=$3,sort_order=$4
-       WHERE id=$5 RETURNING *`,
-      [name,game,active,sortOrder,req.params.id]
+       SET name=$1,game=$2,active=$3,sort_order=$4,
+           image=$5,description=$6
+       WHERE id=$7 RETURNING *`,
+      [
+        name,game,active,sortOrder,
+        image,description,req.params.id
+      ]
     );
 
     await client.query('COMMIT');
@@ -627,6 +643,13 @@ app.delete('/api/admin/categories/:id',admin,async(req,res) => {
     }
 
     const c = r.rows[0];
+
+    if (!c.is_custom) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        error:'পুরোনো System Category Delete করা যাবে না।'
+      });
+    }
 
     const used = await client.query(
       'SELECT COUNT(*) FROM products WHERE game=$1 AND category=$2',
@@ -1151,13 +1174,11 @@ app.post('/api/admin/products',admin,async(req,res) => {
       ]
     );
 
-    /* Automatically create the category if it does not exist. */
-    await pool.query(
-      `INSERT INTO categories(id,name,game)
-       VALUES($1,$2,$3)
-       ON CONFLICT(game,name) DO NOTHING`,
-      [slug(game)+'-'+slug(category),category,game]
-    );
+    /*
+      Category auto-create বন্ধ রাখা হয়েছে।
+      Admin আগে Category তৈরি করবে।
+      Package save করলে নতুন Category তৈরি হবে না।
+    */
 
     res.json(r.rows[0]);
   } catch(e) {
