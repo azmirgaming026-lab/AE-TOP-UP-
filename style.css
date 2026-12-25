@@ -779,9 +779,7 @@ right:-35px;
 top:-35px;
 }
 
-.category-card:active{
-transform:scale(.97);
-}
+.category-card:active{transform:scale(.97)}
 
 .category-card:hover{
 border-color:#3988ff;
@@ -839,6 +837,369 @@ margin:5px 0 11px;
 background:linear-gradient(100deg,#2868ef,#1e9de9);
 }
 
+/* NEW CATEGORY MANAGEMENT */
+
+.admin-category,
+.category-admin-item{
+position:relative;
+padding:14px;
+margin:10px 0;
+background:linear-gradient(145deg,#171f46,#10152f);
+border:1px solid #303d72;
+border-radius:11px;
+overflow-wrap:anywhere;
+}
+
+.admin-category h3,
+.category-admin-item h3{
+margin:0 0 5px;
+font-size:15px;
+color:#fff;
+}
+
+.admin-category p,
+.category-admin-item p{
+margin:4px 0;
+color:var(--muted);
+font-size:12px;
+}
+
+.admin-category-actions,
+.category-actions,
+.package-actions{
+display:flex;
+flex-wrap:wrap;
+gap:7px;
+margin-top:12px;
+}
+
+.admin-category-actions button,
+.category-actions button,
+.package-actions button{
+border:0;
+border-radius:7px;
+padding:8px 12px;
+color:#fff;
+background:#245ee0;
+font:600 12px 'Hind Siliguri';
+}
+
+.admin-category-actions button:last-child,
+.category-actions button:last-child,
+.package-actions .delete{
+background:#8c2b4b;
+}
+
+.admin-form textarea{
+width:100%;
+min-height:80px;
+resize:vertical;
+background:#0b1230;
+color:white;
+border:1px solid #354477;
+padding:10px;
+border-radius:7px;
+font:14px 'Hind Siliguri';
+}
+
+.admin-form textarea:focus{
+outline:none;
+border-color:#3988ff;
+}
+
+/* PACKAGE MANAGEMENT */
+
+.package-card,
+.admin-package{
+position:relative;
+background:linear-gradient(145deg,#171f46,#10152f);
+border:1px solid #303d72;
+border-radius:12px;
+padding:13px;
+margin-bottom:12px;
+min-width:0;
+overflow:hidden;
+}
+
+.package-card h3,
+.admin-package h3{
+font-size:15px;
+margin:7px 0 4px;
+}
+
+.package-card p,
+.admin-package p{
+font-size:12px;
+color:#aab6d8;
+margin:5px 0;
+overflow-wrap:anywhere;
+}
+
+.package-price{
+font:700 20px Rajdhani;
+color:#62d9ff;
+margin:7px 0;
+}
+
+.package-image{
+width:100%;
+height:135px;
+object-fit:cover;
+display:block;
+border-radius:9px;
+margin-bottom:10px;
+background:#0b1230;
+border:1px solid #293967;
+}
+
+.admin-package-image{
+width:76px;
+height:76px;
+object-fit:cover;
+border-radius:9px;
+float:left;
+margin-right:12px;
+background:#0b1230;
+border:1px solid #354477;
+}
+
+.package-info{
+min-width:0;
+overflow-wrap:anywhere;
+}
+
+.package-badge{
+display:inline-block;
+padding:3px 8px;
+border-radius:5px;
+font-size:10px;
+font-weight:700;
+background:#ff3d79;
+color:white;
+}
+
+.status-active{
+display:inline-block;
+background:#123e39;
+color:#65f0c0;
+border:1px solid #237b69;
+border-radius:5px;
+padding:3px 8px;
+font-size:10px;
+}
+
+.status-inactive{
+display:inline-block;
+background:#45202d;
+color:#ff9bb5;
+border:1px solid #8c3853;
+border-radius:5px;
+padding:3px 8px;
+font-size:10px;
+}
+
+/* PRODUCT IMAGE SUPPORT */
+
+.product-image{
+width:100%;
+height:125px;
+object-fit:cover;
+border-radius:8px;
+display:block;
+margin-bottom:9px;
+background:#0b1230;
+border:1px solid #293967;
+}
+
+.product img{
+max-width:100%;
+}
+
+.product-description{
+font-size:12px!important;
+line-height:1.6;
+color:#aab6d8!important;
+font-family:'Hind Siliguri',sans-serif!important;
+font-weight:400!important;
+margin:5px 0 10px!important;
+overflow-wrap:anywhere;
+}
+
+.product-meta{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:6px;
+flex-wrap:wrap;
+margin:7px 0;
+}
+
+.product-game{
+font-size:10px;
+color:#8eb9ff;
+background:#1b2d60;
+border:1px solid #344d8c;
+border-radius:5px;
+padding:3px 7px;
+}
+
+/* WALLET PAYMENT */
+
+.wallet-pay{
+background:linear-gradient(110deg,#174c83,#176b91)!important;
+border-color:#36caff!important;
+color:#fff!important;
+}
+
+.wallet-pay.active{
+background:linear-gradient(110deg,#0879bc,#16a5d8)!important;
+border-color:#7be6ff!important;
+box-shadow:0 0 15px #34d8ff35;
+}
+
+.wallet-payment-info{
+background:#102b4b;
+border:1px solid #2877a7;
+border-radius:9px;
+padding:12px;
+margin-top:12px;
+color:#d7f4ff;
+font-size:12px;
+line-height:1.7;
+}
+
+.wallet-payment-info strong{
+color:#5edfff;
+}
+
+.wallet-balance-info{
+background:#142d5c;
+border:1px solid #315ca8;
+border-radius:9px;
+padding:12px;
+margin-top:10px;
+color:#c8dcff;
+font-size:12px;
+}
+
+.wallet-balance-info b{
+color:#61e0ff;
+font:700 18px Rajdhani;
+}
+
+.wallet-insufficient{
+background:#45202d;
+border:1px solid #8c3853;
+color:#ffb0c4;
+border-radius:8px;
+padding:10px;
+margin-top:10px;
+font-size:12px;
+}
+
+.wallet-sufficient{
+background:#123e39;
+border:1px solid #237b69;
+color:#8ff3d1;
+border-radius:8px;
+padding:10px;
+margin-top:10px;
+font-size:12px;
+}
+
+/* ADMIN FORM IMPROVEMENTS */
+
+.admin-form input:focus,
+.admin-form select:focus,
+.admin-form textarea:focus{
+outline:none;
+border-color:#3988ff;
+box-shadow:0 0 0 2px #2868ef20;
+}
+
+.admin-form button{
+border:0;
+border-radius:8px;
+background:linear-gradient(100deg,#2868ef,#1e9de9);
+padding:10px 14px;
+color:white;
+font:600 14px 'Hind Siliguri';
+}
+
+.admin-form button.danger,
+.admin-form .delete{
+background:#8c2b4b;
+}
+
+.admin-section-title{
+font-size:17px;
+margin:15px 0 8px;
+color:#e4ecff;
+}
+
+.admin-empty{
+text-align:center;
+padding:22px 12px;
+border:1px dashed #354477;
+border-radius:10px;
+color:var(--muted);
+font-size:13px;
+}
+
+.admin-product img{
+width:55px;
+height:55px;
+object-fit:cover;
+border-radius:7px;
+float:left;
+margin-right:10px;
+}
+
+.admin-product:after{
+content:'';
+display:block;
+clear:both;
+}
+
+/* DYNAMIC CATEGORY */
+
+.dynamic-category{
+margin:16px 0;
+}
+
+.dynamic-category .category-card{
+min-height:115px;
+}
+
+.dynamic-category-links{
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:10px;
+margin:15px 0;
+}
+
+/* GENERAL BUTTON EFFECTS */
+
+.primary,
+.secondary,
+.pay,
+.admin-tabs button,
+.category-card,
+.product button{
+transition:background .2s,border-color .2s,transform .2s,box-shadow .2s;
+}
+
+.primary:hover,
+.product button:hover{
+filter:brightness(1.1);
+}
+
+button:disabled{
+opacity:.55;
+cursor:not-allowed;
+transform:none!important;
+}
+
 /* RESPONSIVE */
 
 @media(min-width:700px){
@@ -859,6 +1220,10 @@ grid-template-columns:repeat(4,minmax(0,1fr));
 
 .category-product-grid{
 grid-template-columns:repeat(3,minmax(0,1fr));
+}
+
+.dynamic-category-links{
+grid-template-columns:repeat(4,minmax(0,1fr));
 }
 }
 
@@ -890,6 +1255,46 @@ margin:10px 12px;
 
 .category-product-grid{gap:9px}
 .category-product-grid .product{padding:11px}
+
+.admin-tabs{
+gap:6px;
+}
+
+.admin-tabs button{
+padding:8px 10px;
+font-size:12px;
+}
+
+.package-image{
+height:110px;
+}
+
+.product-image{
+height:105px;
+}
+
+.admin-category,
+.category-admin-item,
+.admin-package{
+padding:11px;
+}
+
+.wallet-payment-info{
+font-size:11px;
+}
+
+.pay-options{
+gap:6px;
+}
+
+.pay{
+padding:9px 5px;
+font-size:12px;
+}
+
+.amounts{
+grid-template-columns:repeat(2,1fr);
+}
 }
 
 @media(max-width:360px){
@@ -900,4 +1305,30 @@ gap:8px;
 
 .category-card h3{font-size:14px}
 .category-product-grid .product h3{font-size:13px}
+
+.hero{
+padding:15px;
+}
+
+.hero h1{
+font-size:31px;
+}
+
+.top-actions{
+gap:5px;
+}
+
+.top-actions button{
+padding:7px 9px;
+font-size:11px;
+}
+
+.bottom-nav button{
+min-width:45px;
+font-size:19px;
+}
+
+.bottom-nav small{
+font-size:10px;
+}
 }
