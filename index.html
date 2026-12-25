@@ -104,55 +104,19 @@
     </div>
   </div>
 
-  <!-- STATIC CATEGORIES -->
+  <!-- EXPLORE CATEGORIES -->
   <div class="section-head" id="categories">
     <div>
-      <small>FREE FIRE SERVICES</small>
+      <small>EXPLORE OUR SERVICES</small>
       <h2>Choose Category 🔥</h2>
     </div>
   </div>
 
-  <div class="category-grid">
+  <!-- app.js এখানে Category Explore Cards তৈরি করবে -->
+  <div id="dynamicCategoryLinks" class="dynamic-category-links"></div>
 
-    <button type="button" class="category-card" onclick="openCategory('diamond')">
-      <span class="category-icon">💎</span>
-      <h3>Diamond</h3>
-      <p>Diamond Packages</p>
-      <span class="category-arrow">Explore →</span>
-    </button>
-
-    <button type="button" class="category-card" onclick="openCategory('likes')">
-      <span class="category-icon">👍</span>
-      <h3>Likes</h3>
-      <p>Profile Likes</p>
-      <span class="category-arrow">Explore →</span>
-    </button>
-
-    <button type="button" class="category-card" onclick="openCategory('levelup')">
-      <span class="category-icon">🚀</span>
-      <h3>Level Up Pass</h3>
-      <p>Level Packages</p>
-      <span class="category-arrow">Explore →</span>
-    </button>
-
-    <button type="button" class="category-card" onclick="openCategory('weekly')">
-      <span class="category-icon">🎫</span>
-      <h3>Weekly / Monthly</h3>
-      <p>Membership Packages</p>
-      <span class="category-arrow">Explore →</span>
-    </button>
-
-  </div>
-
-  <!-- PRODUCTS -->
-  <div class="section-head" id="games">
-    <div>
-      <small>CHOOSE YOUR GAME</small>
-      <h2>Free Fire Top-Up 🔥</h2>
-    </div>
-  </div>
-
-  <div id="productGrid" class="product-grid"></div>
+  <!-- PRODUCT GRID: app.js-এর জন্য রাখা হয়েছে -->
+  <div id="productGrid" class="product-grid" hidden></div>
 
   <div class="section-head">
     <div>
@@ -227,7 +191,7 @@
   <div id="categoryWeeklyGrid" class="product-grid"></div>
 </section>
 
-<!-- ORDER -->
+<!-- ORDER / CHECKOUT -->
 <section id="order" class="page">
   <button type="button" class="back" onclick="go('home')">← Back</button>
 
