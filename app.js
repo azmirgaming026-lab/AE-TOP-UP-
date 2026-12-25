@@ -6,11 +6,29 @@ let siteSettings = {};
 const $ = id => document.getElementById(id);
 const money = n => '৳' + Number(n || 0).toLocaleString('en-US');
 
+/* STATIC CATEGORY MAP */
+
 const categoryMap = {
-  diamond: { name: 'Diamond', grid: 'categoryDiamondGrid' },
-  likes: { name: 'Likes', grid: 'categoryLikesGrid' },
-  levelup: { name: 'Level Up Pass', grid: 'categoryLevelupGrid' },
-  weekly: { name: 'Weekly / Monthly', grid: 'categoryWeeklyGrid' }
+  diamond: {
+    name: 'Diamond',
+    grid: 'categoryDiamondGrid',
+    icon: '💎'
+  },
+  likes: {
+    name: 'Likes',
+    grid: 'categoryLikesGrid',
+    icon: '👍'
+  },
+  weekly: {
+    name: 'Weekly / Monthly',
+    grid: 'categoryWeeklyGrid',
+    icon: '📅'
+  },
+  levelup: {
+    name: 'Level Up Pass',
+    grid: 'categoryLevelupGrid',
+    icon: '🎟️'
+  }
 };
 
 /* COMMON FUNCTIONS */
@@ -256,7 +274,7 @@ function openDynamicCategory(id) {
   go(ui.pageId);
 }
 
-/* EXPLORE CATEGORY CARDS — FIXED */
+/* EXPLORE CATEGORY CARDS */
 
 function renderCategoryLinks() {
   const holder = $('dynamicCategoryLinks');
@@ -269,6 +287,7 @@ function renderCategoryLinks() {
     game: 'Free Fire',
     image: '',
     description: 'Free Fire Packages',
+    icon: c.icon,
     type: 'static'
   }));
 
@@ -287,7 +306,7 @@ function renderCategoryLinks() {
       ? `<img src="${esc(c.image)}"
           alt="${esc(c.name)}"
           style="width:55px;height:55px;object-fit:contain">`
-      : '🎮';
+      : (c.icon || '🎮');
 
     const action = c.type === 'static'
       ? `openCategory('${esc(c.id)}')`
@@ -1142,7 +1161,6 @@ async function loadAdminCategories() {
       : 'এখনো কোনো Custom Category তৈরি করা হয়নি।'}
 
   `;
-
 }
 
 /* CATEGORY PACKAGE FORM */
