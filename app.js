@@ -1,4 +1,6 @@
-let products=[], selected=null, paymentMethod='bKash', walletMethod='bKash', adminKey='', currentAdminTab='orders';
+let products=[], categories=[], selected=null;
+let paymentMethod='bKash', walletMethod='bKash';
+let adminKey='', currentAdminTab='orders';
 let siteSettings={};
 
 const $=id=>document.getElementById(id);
@@ -20,6 +22,12 @@ function toast(s){
   window.toastTimer=setTimeout(()=>t.style.display='none',3500);
 }
 
+function esc(v){
+  return String(v??'').replace(/[&<>"']/g,c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
 function go(id,btn){
   document.querySelectorAll('.page').forEach(p=>
     p.classList.toggle('active',p.id===id)
@@ -37,24 +45,16 @@ function go(id,btn){
   if(id==='wallet')loadWallet();
 }
 
-/* Escape HTML */
-function esc(v){
-  return String(v??'').replace(/[&<>"']/g,c=>({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
-  }[c]));
-}
-
 /* Product cards */
 function productCards(list){
   return list.map(p=>`
     <article class="product">
-      <span class="gem">💎</span>
+      ${p.image
+        ?`<img src="${esc(p.image)}" alt="${esc(p.name)}" style="width:100%;height:110px;object-fit:contain">`
+        :'<span class="gem">💎</span>'}
       ${p.popular?'<span class="popular">POPULAR</span>':''}
       <h3>${esc(p.name)}</h3>
+      ${p.description?`<p>${esc(p.description)}</p>`:''}
       <p>${money(p.price)}</p>
       <button onclick="chooseProduct('${esc(p.id)}')">Buy Now</button>
     </article>
@@ -66,6 +66,41 @@ function renderProducts(list){
   if(box)box.innerHTML=productCards(list);
 }
 
+function categorySlug(name){
+  return String(name||'category')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-')
+    .replace(/^-|-$/g,'')||'category';
+}
+
+/* Dynamic category pages */
+function ensureCategoryPage(category){
+  const key=categorySlug(category.name);
+  const pageId='dynamic-category-'+key;
+  let page=$(pageId);
+
+  if(!page){
+    page=document.createElement('section');
+    page.className='page';
+    page.id=pageId;
+    page.innerHTML=`
+      <div class="section-heading">
+        <h2>${esc(category.name)}</h2>
+      </div>
+      <div class="product-grid" id="dynamic-grid-${key}"></div>
+    `;
+
+    const orderPage=$('order');
+    if(orderPage)orderPage.parentNode.insertBefore(page,orderPage);
+    else document.body.appendChild(page);
+  }
+
+  const heading=page.querySelector('h2');
+  if(heading)heading.textContent=category.name;
+
+  return {pageId,gridId:'dynamic-grid-'+key};
+}
+
 function renderCategory(key){
   const category=categoryMap[key];
   if(!category)return;
@@ -74,40 +109,96 @@ function renderCategory(key){
   if(!box)return;
 
   const list=products.filter(p=>
-    p.game==='Free Fire' && p.category===category.name
+    p.game==='Free Fire'&&p.category===category.name
   );
 
   box.innerHTML=productCards(list);
 }
 
-/* Open category pages */
+function renderAllCategories(){
+  Object.keys(categoryMap).forEach(renderCategory);
+
+  categories.forEach(category=>{
+    const ui=ensureCategoryPage(category);
+    const box=$(ui.gridId);
+    if(!box)return;
+
+    box.innerHTML=productCards(products.filter(p=>
+      p.category===category.name&&p.game===category.game
+    ));
+  });
+
+  renderCategoryLinks();
+}
+
+function renderCategoryLinks(){
+  let holder=$('dynamicCategoryLinks');
+
+  if(!holder){
+    const games=$('games');
+    if(!games)return;
+
+    holder=document.createElement('div');
+    holder.id='dynamicCategoryLinks';
+    holder.className='category-grid';
+    games.appendChild(holder);
+  }
+
+  holder.innerHTML=categories.map(c=>`
+    <button class="category-card"
+      onclick="openDynamicCategory('${esc(c.id)}')">
+      <span>${c.image
+        ?`<img src="${esc(c.image)}" alt="" style="width:45px;height:45px;object-fit:contain">`
+        :'🎮'}</span>
+      <b>${esc(c.name)}</b>
+    </button>
+  `).join('');
+}
+
+function openDynamicCategory(id){
+  const category=categories.find(c=>String(c.id)===String(id));
+  if(!category)return;
+
+  const ui=ensureCategoryPage(category);
+  const box=$(ui.gridId);
+
+  if(box){
+    box.innerHTML=productCards(products.filter(p=>
+      p.category===category.name&&p.game===category.game
+    ));
+  }
+
+  go(ui.pageId);
+}
+
 function openCategory(key){
   if(!categoryMap[key])return;
-
   renderCategory(key);
   go('category-'+key);
 }
 
-/* Load products */
+/* Load products and categories */
 async function loadProducts(){
   try{
-    const r=await fetch('/api/products');
-    if(!r.ok)throw Error();
+    const [pr,cr]=await Promise.all([
+      fetch('/api/products'),
+      fetch('/api/categories')
+    ]);
 
-    products=await r.json();
+    if(!pr.ok)throw Error('প্যাকেজ লোড করা যায়নি');
+
+    products=await pr.json();
+    categories=cr.ok?await cr.json():[];
 
     const categoryNames=Object.values(categoryMap).map(c=>c.name);
 
-    const oldProducts=products.filter(p=>
-      p.game==='Free Fire' && !categoryNames.includes(p.category)
-    );
+    renderProducts(products.filter(p=>
+      p.game==='Free Fire'&&!categoryNames.includes(p.category)
+    ));
 
-    renderProducts(oldProducts);
-
-    Object.keys(categoryMap).forEach(renderCategory);
-
+    renderAllCategories();
   }catch(e){
-    toast('প্যাকেজ লোড করা যায়নি');
+    toast(e.message||'প্যাকেজ লোড করা যায়নি');
   }
 }
 
@@ -119,16 +210,17 @@ function filterGame(game){
 
 /* Select package */
 function chooseProduct(id){
-  selected=products.find(p=>p.id===id);
+  selected=products.find(p=>String(p.id)===String(id));
   if(!selected)return;
 
   $('selectedProduct').innerHTML=
     `${esc(selected.game)} · ${esc(selected.name)} <span>${money(selected.price)}</span>`;
 
+  updateWalletPaymentInfo();
   go('order');
 }
 
-/* Payment method */
+/* Payment selection */
 function setMethod(el){
   document.querySelectorAll('.pay:not(.wallet-pay)').forEach(x=>
     x.classList.remove('active')
@@ -136,47 +228,169 @@ function setMethod(el){
 
   el.classList.add('active');
   paymentMethod=el.dataset.method;
+
+  const manual=$('manualPaymentFields');
+  if(manual)manual.hidden=false;
+
+  const walletInfo=$('walletOrderInfo');
+  if(walletInfo)walletInfo.hidden=true;
+}
+
+function selectWalletPayment(){
+  paymentMethod='Wallet';
+
+  document.querySelectorAll('.pay').forEach(x=>
+    x.classList.remove('active')
+  );
+
+  $('walletOrderButton')?.classList.add('active');
+
+  const manual=$('manualPaymentFields');
+  if(manual)manual.hidden=true;
+
+  const info=$('walletOrderInfo');
+  if(info)info.hidden=false;
+
+  updateWalletPaymentInfo();
+}
+
+function ensureWalletPaymentUI(){
+  const existing=document.querySelector('.pay');
+
+  if(!existing||$('walletOrderButton'))return;
+
+  const button=document.createElement('button');
+  button.type='button';
+  button.id='walletOrderButton';
+  button.className='pay wallet-pay';
+  button.textContent='Wallet Balance';
+  button.onclick=selectWalletPayment;
+
+  existing.parentNode.appendChild(button);
+
+  const info=document.createElement('div');
+  info.id='walletOrderInfo';
+  info.hidden=true;
+  info.className='order-row';
+  info.innerHTML=`
+    <b>Wallet Payment</b>
+    <p>Wallet Balance: <strong id="orderWalletBalance">লোড হচ্ছে...</strong></p>
+    <button type="button" onclick="go('wallet')">Add Balance</button>
+  `;
+
+  existing.parentNode.appendChild(info);
+
+  const manual=document.createElement('div');
+  manual.id='manualPaymentFields';
+
+  const sender=$('senderNumber');
+  const trx=$('trxId');
+
+  if(sender&&trx){
+    const parent=sender.closest('.form-group')||sender.parentElement;
+    const trxParent=trx.closest('.form-group')||trx.parentElement;
+
+    if(parent&&trxParent){
+      const wrapper=document.createElement('div');
+      wrapper.id='manualPaymentWrapper';
+      parent.parentNode.insertBefore(wrapper,parent);
+      wrapper.appendChild(parent);
+      wrapper.appendChild(trxParent);
+      manual.appendChild(wrapper);
+      info.parentNode.appendChild(manual);
+    }
+  }
+}
+
+async function updateWalletPaymentInfo(){
+  if(paymentMethod!=='Wallet')return;
+
+  try{
+    const c=await walletSetup();
+    const d=await walletFetch('/api/wallet/'+encodeURIComponent(c.walletId));
+
+    const balance=$('orderWalletBalance');
+    if(balance)balance.textContent=money(d.balance);
+
+    if(selected&&Number(d.balance)<Number(selected.price)){
+      toast('Wallet Balance পর্যাপ্ত নয়। আগে Wallet-এ টাকা যোগ করুন।');
+    }
+  }catch(e){
+    const balance=$('orderWalletBalance');
+    if(balance)balance.textContent='লোড করা যায়নি';
+  }
 }
 
 /* Submit order */
 async function submitOrder(){
   if(!selected)return toast('আগে একটি প্যাকেজ নির্বাচন করুন।');
 
+  const playerId=$('playerId').value.trim();
+  const playerName=$('playerName').value.trim();
+
+  if(!playerId)return toast('Player ID দিন।');
+
   const body={
     productId:selected.id,
     game:selected.game,
     product:selected.name,
-    playerId:$('playerId').value.trim(),
-    playerName:$('playerName').value.trim(),
-    paymentMethod,
-    senderNumber:$('senderNumber').value.trim(),
-    trxId:$('trxId').value.trim()
+    playerId,
+    playerName
   };
 
   try{
-    const r=await fetch('/api/orders',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(body)
-    });
+    let r,d;
 
-    const d=await r.json();
-    if(!r.ok)throw Error(d.error||'অর্ডার জমা হয়নি');
+    if(paymentMethod==='Wallet'){
+      const c=await walletSetup();
+
+      r=await fetch('/api/orders/wallet',{
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'x-wallet-key':c.walletKey
+        },
+        body:JSON.stringify(body)
+      });
+
+      d=await r.json();
+      if(!r.ok)throw Error(d.error||'Wallet Order জমা হয়নি');
+
+    }else{
+      body.paymentMethod=paymentMethod;
+      body.senderNumber=$('senderNumber')?.value.trim()||'';
+      body.trxId=$('trxId')?.value.trim()||'';
+
+      if(!body.senderNumber||!body.trxId)
+        return toast('Sender Number এবং TrxID দিন।');
+
+      r=await fetch('/api/orders',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      });
+
+      d=await r.json();
+      if(!r.ok)throw Error(d.error||'অর্ডার জমা হয়নি');
+    }
 
     toast('অর্ডার হয়েছে! ID: '+d.orderId);
 
-    $('playerId').value='';
-    $('playerName').value='';
-    $('senderNumber').value='';
-    $('trxId').value='';
+    ['playerId','playerName','senderNumber','trxId'].forEach(id=>{
+      if($(id))$(id).value='';
+    });
 
+    if(paymentMethod==='Wallet')await loadWallet();
+
+    selected=null;
     go('orders');
+
   }catch(e){
     toast(e.message);
   }
 }
 
-/* Wallet */
+/* Wallet credentials */
 function walletCredentials(){
   let id=localStorage.getItem('ae_wallet_id');
   let key=localStorage.getItem('ae_wallet_key');
@@ -240,9 +454,9 @@ async function loadWallet(){
     const c=await walletSetup();
     const d=await walletFetch('/api/wallet/'+encodeURIComponent(c.walletId));
 
-    $('walletId').textContent=d.wallet_id;
-    $('walletBalance').textContent=money(d.balance);
-    $('balance').textContent=Number(d.balance).toLocaleString('en-US');
+    if($('walletId'))$('walletId').textContent=d.wallet_id;
+    if($('walletBalance'))$('walletBalance').textContent=money(d.balance);
+    if($('balance'))$('balance').textContent=Number(d.balance).toLocaleString('en-US');
 
     await loadDepositHistory();
   }catch(e){
@@ -299,6 +513,8 @@ async function loadDepositHistory(){
     '/api/wallet/'+encodeURIComponent(c.walletId)+'/deposits'
   );
 
+  if(!$('depositHistory'))return;
+
   $('depositHistory').innerHTML=list.length
     ?list.map(d=>`
       <div class="order-row">
@@ -329,10 +545,23 @@ async function adminLogin(){
     $('adminLogin').hidden=true;
     $('adminArea').hidden=false;
 
+    addCategoryAdminTab();
     loadAdmin('orders');
   }catch(e){
     toast(e.message);
   }
+}
+
+function addCategoryAdminTab(){
+  const tabs=document.querySelector('.admin-tabs');
+  if(!tabs||tabs.querySelector('[data-admin-tab="categories"]'))return;
+
+  const button=document.createElement('button');
+  button.type='button';
+  button.dataset.adminTab='categories';
+  button.textContent='Categories';
+  button.onclick=()=>adminTab('categories',button);
+  tabs.appendChild(button);
 }
 
 function adminTab(tab,el){
@@ -378,8 +607,8 @@ async function loadAdmin(tab){
             <b>${esc(o.id)} · ${esc(o.product)}</b>
             ${esc(o.game)} | ${money(o.price)}<br>
             Player ID: ${esc(o.player_id)}<br>
-            ${esc(o.payment_method)} · ${esc(o.sender_number)}
-            · TrxID: ${esc(o.trx_id)}<br>
+            ${esc(o.payment_method)} · ${esc(o.sender_number||'')}
+            · TrxID: ${esc(o.trx_id||'')}<br>
             <select onchange="updateOrder('${esc(o.id)}',this.value)">
               ${['Pending','Processing','Completed','Cancelled'].map(s=>
                 `<option ${o.status===s?'selected':''}>${s}</option>`
@@ -412,50 +641,210 @@ async function loadAdmin(tab){
     }else if(tab==='settings'){
       await loadWebsiteSettings();
 
-    }else{
-      const ps=await (await fetch('/api/products')).json();
+    }else if(tab==='categories'){
+      await loadAdminCategories();
 
-      box.innerHTML=`
-        <h3>Product list</h3>
-        ${ps.map(p=>`
-          <div class="admin-product">
-            <button onclick="deleteProduct('${esc(p.id)}')">Delete</button>
-            <b>${esc(p.name)} — ${money(p.price)}</b>
-            ${esc(p.game)} · ${esc(p.category||'')} · ${esc(p.id)}
-          </div>
-        `).join('')}
-
-        <form class="admin-form" onsubmit="saveProduct(event)">
-          <h3>Add / Update Package</h3>
-
-          <input name="id" placeholder="Unique ID" required>
-          <input name="game" placeholder="Game name" value="Free Fire" required>
-          <input name="name" placeholder="Package name" required>
-          <input name="price" type="number" min="1" placeholder="Price BDT" required>
-
-          <label>Category</label>
-          <select name="category" required>
-            <option value="Diamond">Diamond</option>
-            <option value="Likes">Likes</option>
-            <option value="Level Up Pass">Level Up Pass</option>
-            <option value="Weekly / Monthly">Weekly / Monthly</option>
-            <option value="Diamonds">Diamonds (Old)</option>
-            <option value="Membership">Membership</option>
-            <option value="UC">UC</option>
-            <option value="Gold">Gold</option>
-            <option value="Top-Up">Other / Top-Up</option>
-          </select>
-
-          <label>
-            <input name="popular" type="checkbox"> Popular
-          </label>
-
-          <button class="primary">Save Package</button>
-        </form>
-      `;
+    }else if(tab==='products'){
+      await loadAdminProducts();
     }
   }catch(e){
     box.textContent=e.message;
+    toast(e.message);
+  }
+}
+
+/* Admin category management */
+async function loadAdminCategories(){
+  const box=$('adminContent');
+  const list=await adminFetch('/api/admin/categories');
+
+  categories=list;
+
+  box.innerHTML=`
+    <h3>Category Management</h3>
+    <p class="muted">নতুন Category তৈরি, পরিবর্তন ও মুছে ফেলতে পারবে।</p>
+
+    <form class="admin-form" onsubmit="saveCategory(event)">
+      <h3>Add New Category</h3>
+      <input name="name" placeholder="Category name" required>
+      <input name="game" placeholder="Game name" value="Free Fire" required>
+      <input name="image" placeholder="Image URL (optional)">
+      <input name="description" placeholder="Description (optional)">
+      <button class="primary">Add Category</button>
+    </form>
+
+    <h3>Existing Categories</h3>
+    ${list.length?list.map(c=>`
+      <div class="order-row">
+        <b>${esc(c.name)}</b> · ${esc(c.game)}
+        <p>${esc(c.description||'')}</p>
+        <button onclick="editCategory('${esc(c.id)}')">Edit</button>
+        <button onclick="deleteCategory('${esc(c.id)}')">Delete</button>
+      </div>
+    `).join(''):'No categories found.'}
+  `;
+}
+
+async function saveCategory(e){
+  e.preventDefault();
+
+  const f=new FormData(e.target);
+  const data=Object.fromEntries(f.entries());
+
+  try{
+    await adminFetch('/api/admin/categories',{
+      method:'POST',
+      body:JSON.stringify(data)
+    });
+
+    toast('Category তৈরি হয়েছে।');
+    await loadProducts();
+    await loadAdminCategories();
+  }catch(e){
+    toast(e.message);
+  }
+}
+
+async function editCategory(id){
+  const category=categories.find(c=>String(c.id)===String(id));
+  if(!category)return;
+
+  const name=prompt('Category name:',category.name);
+  if(name===null)return;
+
+  const game=prompt('Game name:',category.game);
+  if(game===null)return;
+
+  const image=prompt('Image URL:',category.image||'');
+  if(image===null)return;
+
+  const description=prompt('Description:',category.description||'');
+  if(description===null)return;
+
+  try{
+    await adminFetch('/api/admin/categories/'+encodeURIComponent(id),{
+      method:'PATCH',
+      body:JSON.stringify({name,game,image,description})
+    });
+
+    toast('Category updated');
+    await loadProducts();
+    await loadAdminCategories();
+  }catch(e){
+    toast(e.message);
+  }
+}
+
+async function deleteCategory(id){
+  if(!confirm('এই Category মুছে ফেলবেন? এতে কোনো Package থাকলে Server মুছতে দেবে না।'))return;
+
+  try{
+    await adminFetch('/api/admin/categories/'+encodeURIComponent(id),{
+      method:'DELETE'
+    });
+
+    toast('Category deleted');
+    await loadProducts();
+    await loadAdminCategories();
+  }catch(e){
+    toast(e.message);
+  }
+}
+
+/* Admin package management */
+async function loadAdminProducts(){
+  const box=$('adminContent');
+  const ps=await adminFetch('/api/admin/products');
+
+  box.innerHTML=`
+    <h3>Package Management</h3>
+
+    <div class="admin-product-list">
+      ${ps.map(p=>`
+        <div class="admin-product">
+          ${p.image?`<img src="${esc(p.image)}" alt="" style="width:55px;height:55px;object-fit:contain">`:''}
+          <b>${esc(p.name)} — ${money(p.price)}</b>
+          <p>${esc(p.game)} · ${esc(p.category||'')} · ${esc(p.id)}</p>
+          <p>${esc(p.description||'')}</p>
+          <p>${p.active===false?'Inactive':'Active'} ${p.popular?'· Popular':''}</p>
+          <button onclick="editProduct('${esc(p.id)}')">Edit</button>
+          <button onclick="deleteProduct('${esc(p.id)}')">Delete</button>
+        </div>
+      `).join('')}
+    </div>
+
+    <form class="admin-form" onsubmit="saveProduct(event)">
+      <h3>Add / Update Package</h3>
+
+      <input name="id" placeholder="Unique ID" required>
+      <input name="game" placeholder="Game name" value="Free Fire" required>
+      <input name="name" placeholder="Package name" required>
+      <input name="price" type="number" min="1" placeholder="Price BDT" required>
+
+      <label>Category</label>
+      <select name="category" required>
+        ${categories.map(c=>`
+          <option value="${esc(c.name)}">${esc(c.name)}</option>
+        `).join('')}
+        ${Object.values(categoryMap).map(c=>`
+          <option value="${esc(c.name)}">${esc(c.name)}</option>
+        `).join('')}
+        <option value="Diamonds">Diamonds (Old)</option>
+        <option value="Membership">Membership</option>
+        <option value="UC">UC</option>
+        <option value="Gold">Gold</option>
+        <option value="Top-Up">Other / Top-Up</option>
+      </select>
+
+      <input name="image" placeholder="Package Image URL (optional)">
+      <textarea name="description" placeholder="Package description"></textarea>
+
+      <label><input name="popular" type="checkbox"> Popular</label>
+      <label><input name="active" type="checkbox" checked> Active</label>
+
+      <button class="primary">Save Package</button>
+    </form>
+  `;
+}
+
+async function editProduct(id){
+  const p=products.find(x=>String(x.id)===String(id));
+  if(!p)return;
+
+  const name=prompt('Package name:',p.name);
+  if(name===null)return;
+
+  const price=prompt('Price:',p.price);
+  if(price===null)return;
+
+  const game=prompt('Game:',p.game);
+  if(game===null)return;
+
+  const category=prompt('Category:',p.category);
+  if(category===null)return;
+
+  const image=prompt('Image URL:',p.image||'');
+  if(image===null)return;
+
+  const description=prompt('Description:',p.description||'');
+  if(description===null)return;
+
+  const popular=confirm('এই Package Popular হিসেবে দেখাবেন?');
+  const active=confirm('এই Package Active রাখবেন?');
+
+  try{
+    await adminFetch('/api/admin/products',{
+      method:'POST',
+      body:JSON.stringify({
+        id:p.id,name,price:Number(price),game,category,
+        image,description,popular,active
+      })
+    });
+
+    toast('Package updated');
+    await loadProducts();
+    await loadAdminProducts();
+  }catch(e){
     toast(e.message);
   }
 }
@@ -473,7 +862,6 @@ async function loadWebsiteSettings(){
         <p class="muted">এখান থেকে Website-এর নাম, ছবি ও যোগাযোগের তথ্য পরিবর্তন করতে পারবে।</p>
 
         <form id="websiteSettingsForm" class="admin-form" onsubmit="saveWebsiteSettings(event)">
-
           <label>Website Name</label>
           <input id="settingSiteName" maxlength="60" required>
 
@@ -574,7 +962,6 @@ function previewSettingImage(inputId,previewId,key){
   };
 
   reader.onerror=()=>toast('ছবি পড়া যায়নি। আবার চেষ্টা করুন।');
-
   reader.readAsDataURL(file);
 }
 
@@ -633,9 +1020,7 @@ async function applyWebsiteSettings(){
       const brand=document.querySelector('.brand');
       if(brand){
         const name=brand.querySelector('span:last-child');
-        if(name){
-          name.innerHTML=`${esc(s.siteName)}<small>GAMING STORE</small>`;
-        }
+        if(name)name.innerHTML=`${esc(s.siteName)}<small>GAMING STORE</small>`;
       }
     }
 
@@ -650,7 +1035,6 @@ async function applyWebsiteSettings(){
     if(s.backgroundData){
       document.body.style.backgroundImage=
         `linear-gradient(rgba(8,11,32,.88),rgba(8,11,32,.94)),url("${s.backgroundData}")`;
-
       document.body.style.backgroundSize='cover';
       document.body.style.backgroundPosition='center';
       document.body.style.backgroundAttachment='fixed';
@@ -729,6 +1113,7 @@ async function saveProduct(e){
 
   p.price=Number(p.price);
   p.popular=f.has('popular');
+  p.active=f.has('active');
 
   try{
     await adminFetch('/api/admin/products',{
@@ -739,7 +1124,7 @@ async function saveProduct(e){
     toast('Package saved');
 
     await loadProducts();
-    loadAdmin('products');
+    await loadAdminProducts();
   }catch(e){
     toast(e.message);
   }
@@ -756,13 +1141,15 @@ async function deleteProduct(id){
     toast('Deleted');
 
     await loadProducts();
-    loadAdmin('products');
+    await loadAdminProducts();
   }catch(e){
     toast(e.message);
   }
 }
 
 /* Start */
+ensureWalletPaymentUI();
+
 fetch('/api/config')
   .then(r=>r.json())
   .then(c=>{
